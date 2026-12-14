@@ -8,6 +8,7 @@ Jalankan:  python3 build_place.py
 """
 
 import json
+import math
 from pathlib import Path
 from xml.sax.saxutils import escape
 import xml.etree.ElementTree as ET
@@ -170,10 +171,11 @@ MESH_BOUNDS = {
     "cloud": (7.5, 6.31, 3.95),
     "minion": (4.17, 5.23, 4.11),
     "minion_elite": (4.17, 5.82, 4.11),
-    "dragon": (4.01, 4.33, 3.38),
-    "dragon1": (4.01, 4.33, 3.38), "dragon2": (4.01, 4.54, 3.38),
-    "dragon3": (4.01, 4.57, 3.38), "dragon4": (4.01, 4.33, 3.38),
-    "dragon5": (4.01, 4.33, 3.38), "dragon6": (4.01, 4.33, 3.38),
+    # 0.0.22 naga sungguhan: wingspan x tinggi x panjang badan+ekor
+    "dragon": (5.99, 3.50, 5.88),
+    "dragon1": (5.99, 3.50, 5.88), "dragon2": (5.99, 3.77, 5.88),
+    "dragon3": (5.99, 3.53, 5.88), "dragon4": (5.99, 3.48, 5.88),
+    "dragon5": (5.99, 3.43, 5.88), "dragon6": (5.99, 3.31, 5.88),
 }
 
 
@@ -215,8 +217,9 @@ def place_mesh_props(ws):
     for x in (215, 245, 275, 305):
         stands.append(("eggstand_pink", x, -38))
         stands.append(("eggstand_gold", x, -64))
-    for i, (key, x, z) in enumerate(stands):
-        folder.add(mesh_part(f"Prop_{key}_{i}", key, x, z, 6.8))
+    # 0.0.22: stand mesh lama (telur besar seperti mangkuk terbalik)
+    # tidak lagi dipasang; egg_stand() membangun telur tegak gaya
+    # Pet Simulator di atas podium prompt.
     gates = [(0, -80), (0, -266)] + [(0, cz - 66)
                                      for cz in (-400, -600, -800)]
     for i, (x, z) in enumerate(gates):
@@ -438,14 +441,58 @@ def decor(ws):
 
 def egg_stand(ws, prefix, x, z, egg_color, spot_color, sign_text,
               locked=False):
-    """0.0.3: podium prompt + papan harga saja; stand ikoniknya model
-    Blender yang dipasang server (fallback podium bila model gagal)."""
+    """0.0.22: telur tegak proporsional gaya Pet Simulator di atas
+    podium: cangkang lonjong, bintik tema, pita tengah, sarang ring.
+    Telur gold = emas metalik + pita neon + mahkota kecil, beda jelas
+    dari telur biasa pastel berbintik. Bukan mangkuk terbalik."""
     podium_color = (150, 150, 165) if locked else (124, 77, 255)
+    is_gold = egg_color == (255, 205, 60)
     ws.add(part(prefix, (7.5, 1.4, 7.5), (x, 0.7, z), podium_color,
                 "SmoothPlastic", "Cylinder"))
     ws.add(part(prefix + "Trim", (8.5, 0.6, 8.5), (x, 0.3, z),
                 (255, 255, 255), "SmoothPlastic", "Cylinder",
                 can_collide=False))
+    # Sarang: ring pipih + bantalan
+    ws.add(part(prefix + "Nest", (4.6, 0.7, 4.6), (x, 1.65, z),
+                (255, 215, 90) if is_gold else (255, 255, 255),
+                "Neon" if is_gold else "SmoothPlastic", "Cylinder",
+                can_collide=False))
+    ws.add(part(prefix + "Cushion", (3.6, 0.55, 3.6), (x, 2.05, z),
+                (255, 240, 200) if is_gold else spot_color,
+                "SmoothPlastic", "Cylinder", can_collide=False))
+    # Telur lonjong tegak (lebih tinggi dari lebar, ujung atas runcing
+    # disamarkan bola kecil sewarna di puncak)
+    shell = (255, 205, 60) if is_gold else egg_color
+    ws.add(part(prefix + "Egg", (3.2, 4.0, 3.2), (x, 4.0, z), shell,
+                "Metal" if is_gold else "SmoothPlastic", "Ball",
+                can_collide=False))
+    ws.add(part(prefix + "EggTip", (2.0, 1.7, 2.0), (x, 5.7, z), shell,
+                "Metal" if is_gold else "SmoothPlastic", "Ball",
+                can_collide=False))
+    # Pita tengah + bintik tema di permukaan depan/samping
+    ws.add(part(prefix + "EggBand", (3.35, 0.65, 3.35), (x, 3.85, z),
+                (255, 245, 190) if is_gold else (255, 255, 255),
+                "Neon" if is_gold else "SmoothPlastic", "Cylinder",
+                can_collide=False))
+    spots = [(0, 5.15, 1.38, 0.95), (-1.05, 4.45, 1.12, 0.7),
+             (1.05, 4.45, 1.12, 0.7), (-0.75, 3.15, 1.28, 0.62),
+             (0.8, 3.05, 1.25, 0.62), (0, 4.6, -1.42, 0.8),
+             (-1.42, 3.9, 0, 0.66), (1.42, 3.9, 0, 0.66)]
+    for i, (dx, dy, dz, d) in enumerate(spots):
+        ws.add(part(f"{prefix}EggSpot{i}", (d, d * 1.25, d * 0.45),
+                    (x + dx, dy, z + dz),
+                    (255, 150, 40) if is_gold else spot_color,
+                    "Neon" if is_gold else "SmoothPlastic", "Ball",
+                    can_collide=False))
+    if is_gold:
+        # Mahkota kecil penanda telur GOLD
+        for i in range(5):
+            ang = i / 5 * 6.28318
+            ws.add(part(f"{prefix}EggCrown{i}", (0.42, 0.95, 0.42),
+                        (x + 0.62 * math.cos(ang), 6.85,
+                         z + 0.62 * math.sin(ang)),
+                        (255, 225, 110), "Neon", "Wedge",
+                        can_collide=False))
     ws.children.extend(sign(prefix + "Sign", (x, 2.6, z + 6.2), sign_text,
                             board=(90, 90, 110) if locked else (236, 64, 170)))
 
@@ -1371,7 +1418,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.21"))
+                "Hatch A Dragon Simulator\nVersi 0.0.22"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),
@@ -1691,7 +1738,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.21")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.22")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),
