@@ -1,0 +1,7 @@
+local fs = require("@lune/fs")
+local roblox = require("@lune/roblox")
+local input = fs.readFile("/home/hatch/workspace/roblox/hatch-a-dragon-simulator/HatchADragonSimulator.rbxlx")
+local game = roblox.deserializePlace(input)
+local output = roblox.serializePlace(game, false)
+fs.writeFile("/home/hatch/workspace/roblox/hatch-a-dragon-simulator/HatchADragonSimulator.rbxl", output)
+print("converted", #output)
