@@ -65,7 +65,7 @@ missionLabel.TextWrapped = true
 reveal.ZIndex = 20
 local versionLabel = topBar:FindFirstChild("VersionLabel")
 if versionLabel then
-	versionLabel.Text = "v0.0.19"
+	versionLabel.Text = "v0.0.20"
 end
 
 -- 0.0.19 indikator session lock: hijau = data terkunci aman di
@@ -73,7 +73,7 @@ end
 local lockLabel = Instance.new("TextLabel")
 lockLabel.Name = "SessionLockLabel"
 lockLabel.AnchorPoint = Vector2.new(1, 0)
-lockLabel.Position = UDim2.new(1, -8, 0, 30)
+lockLabel.Position = UDim2.new(1, -8, 0, 27)
 lockLabel.Size = UDim2.new(0, 150, 0, 18)
 lockLabel.BackgroundTransparency = 0.35
 lockLabel.BackgroundColor3 = Color3.fromRGB(38, 42, 74)
@@ -101,6 +101,30 @@ local function refreshLock()
 end
 player:GetAttributeChangedSignal("SessionLockState"):Connect(refreshLock)
 refreshLock()
+
+-- 0.0.20: label teks tombol kanan sebagai TextLabel terpisah di
+-- bawah tombol (ikon emoji di atasnya tampil sebagai gumpalan dan
+-- teks di dalam tombol terpotong di HP pemilik).
+local function addButtonCaption(button, text)
+	local caption = Instance.new("TextLabel")
+	caption.Name = "Caption"
+	caption.AnchorPoint = Vector2.new(0.5, 0)
+	caption.Position = UDim2.new(0.5, 0, 1, 1)
+	caption.Size = UDim2.new(1, 10, 0, 17)
+	caption.BackgroundColor3 = Color3.fromRGB(30, 34, 64)
+	caption.BackgroundTransparency = 0.18
+	caption.Font = Enum.Font.FredokaOne
+	caption.TextSize = 13
+	caption.TextColor3 = Color3.fromRGB(255, 255, 255)
+	caption.TextStrokeTransparency = 0.25
+	caption.Text = text
+	caption.ZIndex = 11
+	caption.Parent = button
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = caption
+	return caption
+end
 
 local function refresh()
 	goldLabel.Text = "   " .. formatNumber(gold.Value)
@@ -230,7 +254,8 @@ shopButton.BackgroundColor3 = Color3.fromRGB(140, 70, 220)
 shopButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 shopButton.Font = Enum.Font.FredokaOne
 shopButton.TextSize = 15
-shopButton.Text = "◆\nToko"
+shopButton.Text = "◆"
+addButtonCaption(shopButton, "Toko")
 shopButton.TextWrapped = true
 shopButton.ZIndex = 10
 shopButton.Parent = gui
@@ -330,7 +355,8 @@ skillButton.BackgroundColor3 = Color3.fromRGB(30, 170, 160)
 skillButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 skillButton.Font = Enum.Font.FredokaOne
 skillButton.TextSize = 15
-skillButton.Text = "★\nSkill"
+skillButton.Text = "★"
+addButtonCaption(skillButton, "Skill")
 skillButton.TextWrapped = true
 skillButton.ZIndex = 10
 skillButton.Parent = gui
@@ -495,12 +521,15 @@ local function panelTitle(panel, text)
 	return title
 end
 
-local dragonButton = sideButton("DragonButton", "🐲\nNaga",
+local dragonButton = sideButton("DragonButton", "🐲",
 	Color3.fromRGB(50, 180, 90), -182)
-local eggButton = sideButton("EggButton", "🥚\nTelur",
+addButtonCaption(dragonButton, "Naga")
+local eggButton = sideButton("EggButton", "🥚",
 	Color3.fromRGB(240, 130, 180), -112)
-local rebirthButton = sideButton("RebirthButton", "♻\nRebirth",
+addButtonCaption(eggButton, "Telur")
+local rebirthButton = sideButton("RebirthButton", "♻",
 	Color3.fromRGB(240, 170, 40), 98)
+addButtonCaption(rebirthButton, "Rebirth")
 
 local dragonPanel = sidePanel("DragonPanel", 360)
 panelTitle(dragonPanel, "KOLEKSI NAGA")
@@ -628,7 +657,7 @@ rebirthButton.MouseButton1Click:Connect(function()
 		rebirthArmed = true
 		rebirthToken += 1
 		local token = rebirthToken
-		rebirthButton.Text = "Yakin?\nKetuk lagi"
+		rebirthButton.Text = "⚠"
 		-- Konfirmasi harus jelas: biaya, Gold jadi 0, point, naga aman.
 		local cost = Config.RebirthCostForCount(rebirths.Value)
 		local points = Config.RebirthPointsForCount(rebirths.Value + 1)
@@ -641,14 +670,14 @@ rebirthButton.MouseButton1Click:Connect(function()
 			-- Token: timer lama tidak boleh membatalkan arm baru.
 			if rebirthToken == token then
 				rebirthArmed = false
-				rebirthButton.Text = "♻\nRebirth"
+				rebirthButton.Text = "♻"
 			end
 		end)
 		return
 	end
 	rebirthArmed = false
 	rebirthToken += 1
-	rebirthButton.Text = "♻\nRebirth"
+	rebirthButton.Text = "♻"
 	rebirthRemote:FireServer()
 end)
 
@@ -704,9 +733,9 @@ local function fitToScreen()
 		return
 	end
 	local buttonSize = math.clamp(
-		math.floor((viewport.Y - 64) / 5) - 8, 44, 62)
-	local step = buttonSize + 8
-	local totalHeight = step * 5 - 8
+		math.floor((viewport.Y - 120) / 5) - 22, 44, 58)
+	local step = buttonSize + 22
+	local totalHeight = step * 5 - 22
 	for index, button in ipairs(sideButtonsInOrder) do
 		button.Size = UDim2.new(0, buttonSize, 0, buttonSize)
 		button.Position = UDim2.new(1, -(buttonSize + 8), 0.5,
@@ -733,9 +762,9 @@ local function fitToScreen()
 		(viewport.X - 212) / 346, 0.55, 1)
 	fitScale(missionLabel).Scale = viewport.X < 430 and 0.82 or 1
 	notifyLabel.AnchorPoint = Vector2.new(0.5, 0)
-	notifyLabel.Position = UDim2.new(0.5, 0, 0, 34)
+	notifyLabel.Position = UDim2.new(0.5, 0, 0, 52)
 	notifyLabel.Size = UDim2.new(0,
-		math.min(430, viewport.X - 16), 0, 46)
+		math.min(430, viewport.X - 16), 0, 40)
 	reveal.AnchorPoint = Vector2.new(0.5, 0.5)
 	reveal.Position = UDim2.new(0.5, 0, 0.32, 0)
 	fitScale(reveal).Scale = math.min(1,

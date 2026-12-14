@@ -216,7 +216,7 @@ def place_mesh_props(ws):
         stands.append(("eggstand_pink", x, -38))
         stands.append(("eggstand_gold", x, -64))
     for i, (key, x, z) in enumerate(stands):
-        folder.add(mesh_part(f"Prop_{key}_{i}", key, x, z, 9.5))
+        folder.add(mesh_part(f"Prop_{key}_{i}", key, x, z, 6.8))
     gates = [(0, -80), (0, -266)] + [(0, cz - 66)
                                      for cz in (-400, -600, -800)]
     for i, (x, z) in enumerate(gates):
@@ -441,12 +441,12 @@ def egg_stand(ws, prefix, x, z, egg_color, spot_color, sign_text,
     """0.0.3: podium prompt + papan harga saja; stand ikoniknya model
     Blender yang dipasang server (fallback podium bila model gagal)."""
     podium_color = (150, 150, 165) if locked else (124, 77, 255)
-    ws.add(part(prefix, (10, 1.6, 10), (x, 0.8, z), podium_color,
+    ws.add(part(prefix, (7.5, 1.4, 7.5), (x, 0.7, z), podium_color,
                 "SmoothPlastic", "Cylinder"))
-    ws.add(part(prefix + "Trim", (11, 0.7, 11), (x, 0.35, z),
+    ws.add(part(prefix + "Trim", (8.5, 0.6, 8.5), (x, 0.3, z),
                 (255, 255, 255), "SmoothPlastic", "Cylinder",
                 can_collide=False))
-    ws.children.extend(sign(prefix + "Sign", (x, 3.2, z + 8.5), sign_text,
+    ws.children.extend(sign(prefix + "Sign", (x, 2.6, z + 6.2), sign_text,
                             board=(90, 90, 110) if locked else (236, 64, 170)))
 
 def _tree(ws, name, x, z, leaf, scale=1.0, trunk=(146, 102, 66), base_y=0):
@@ -1371,7 +1371,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.19"))
+                "Hatch A Dragon Simulator\nVersi 0.0.20"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),
@@ -1679,7 +1679,7 @@ def build_hud():
 
     top_bar = Item("Frame", "TopBar", [
         p_vector2("AnchorPoint", 1, 0),
-        p_udim2("Position", 1, -6, 0, 5),
+        p_udim2("Position", 1, -6, 0, 2),
         p_udim2("Size", 0, 346, 0, 23),
         p_float("BackgroundTransparency", 1),
         p_int("BorderSizePixel", 0),
@@ -1691,16 +1691,16 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.19")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.20")
         for prop in top_bar.children[4].props]
 
-    notify = gui_label("NotifyLabel", (0.5, -170, 0, 34), (0, 340, 0, 30),
+    notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),
                        "", bg=(38, 42, 74), bg_transparency=0.12)
     notify.children = [ui_corner(14), ui_stroke((255, 255, 255), 2)]
     notify.props.append(p_bool("Visible", False))
 
     # Panel misi mungil satu-dua baris di kiri atas.
-    mission = gui_label("MissionLabel", (0, 6, 0, 5), (0, 196, 0, 34),
+    mission = gui_label("MissionLabel", (0, 6, 0, 48), (0, 196, 0, 34),
                         "★ Misi: lawan minion!",
                         (255, 255, 255), (90, 60, 180), 0.18)
     mission.children = [ui_corner(12), ui_stroke((255, 255, 255), 2)]
@@ -1726,6 +1726,7 @@ def build_hud():
         reveal_name, reveal_rarity, reveal_power])
 
     gui = Item("ScreenGui", "HatchHud", [
+        p_bool("IgnoreGuiInset", True),
         p_bool("ResetOnSpawn", False),
         p_int("DisplayOrder", 1),
     ], [top_bar, notify, mission, reveal])

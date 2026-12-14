@@ -616,8 +616,12 @@ local function syncBreakableModel(object, spinAngle, pitch, roll)
 	if model:IsA("BasePart") then
 		local y = object.Position.Y
 			+ (entry.Height / 2 - object.Size.Y / 2)
+		-- 0.0.20: wajah mesh minion menghadap +Z lokal (bukti
+		-- screenshot pemilik), jadi visual diputar 180 derajat agar
+		-- wajah menghadap arah gerak/target, bukan membelakangi.
 		model.CFrame = CFrame.new(object.Position.X, y, object.Position.Z)
-			* CFrame.Angles(pitch or 0, spinAngle or 0, roll or 0)
+			* CFrame.Angles(pitch or 0, (spinAngle or 0) + math.pi,
+				roll or 0)
 		local ring = object:FindFirstChild("RarityRing")
 		if ring then
 			ring.CFrame = CFrame.new(object.Position.X, 0.35,
@@ -664,6 +668,44 @@ local function buildDragonModel(dragon)
 			model.PrimaryPart = body
 		end
 		pcall(function() model:ScaleTo(scale) end)
+		-- 0.0.20: wajah mesh naga menghadap +Z lokal (screenshot
+		-- pemilik: naga membelakangi player/minion). Heartbeat
+		-- menambahkan yaw 180 derajat untuk template mesh ini.
+		model:SetAttribute("MeshYaw", math.pi)
+		-- Wajah garang diperkuat: alis miring besar, mata menyipit
+		-- merah, taring putih jelas di sisi wajah (+Z lokal).
+		local function fierce(name, shape, size, pos, color, rot)
+			local piece = Instance.new("Part")
+			piece.Name = name
+			piece.Shape = shape
+			piece.Size = size
+			piece.Color = color
+			piece.Material = Enum.Material.SmoothPlastic
+			piece.Anchored = true
+			piece.CanCollide = false
+			piece.CanQuery = false
+			piece.CanTouch = false
+			piece.CFrame = CFrame.new(pos) * (rot or CFrame.new())
+			piece.Parent = model
+			return piece
+		end
+		for _, side in ipairs({ -1, 1 }) do
+			fierce("AngryBrow", Enum.PartType.Block,
+				Vector3.new(0.95, 0.26, 0.2) * scale,
+				Vector3.new(0.5 * side, 0.82, 1.12) * scale,
+				Color3.fromRGB(30, 32, 52),
+				CFrame.Angles(0, 0, math.rad(-30 * side)))
+			fierce("AngryEye", Enum.PartType.Ball,
+				Vector3.new(0.42, 0.16, 0.14) * scale,
+				Vector3.new(0.48 * side, 0.52, 1.2) * scale,
+				Color3.fromRGB(220, 40, 50),
+				CFrame.Angles(0, 0, math.rad(-18 * side)))
+			fierce("FierceFang", Enum.PartType.Wedge,
+				Vector3.new(0.26, 0.62, 0.18) * scale,
+				Vector3.new(0.34 * side, -0.72, 1.12) * scale,
+				Color3.fromRGB(255, 255, 255),
+				CFrame.Angles(math.rad(180), 0, 0))
+		end
 		if body then
 			local billboard = Instance.new("BillboardGui")
 			billboard.Name = "DragonTag"
@@ -1172,12 +1214,12 @@ local function rebuildFollowers(player)
 end
 
 local FOLLOW_OFFSETS = {
-	Vector3.new(-2.6, 2.2, 3.2),
-	Vector3.new(2.6, 2.2, 3.2),
-	Vector3.new(-2.6, 2.6, 6.0),
-	Vector3.new(2.6, 2.6, 6.0),
-	Vector3.new(0, 3.1, 4.6),
-	Vector3.new(0, 3.5, 7.6),
+	Vector3.new(-3.6, 2.4, 3.4),
+	Vector3.new(3.6, 2.4, 3.4),
+	Vector3.new(-3.6, 3.0, 6.6),
+	Vector3.new(3.6, 3.0, 6.6),
+	Vector3.new(0, 3.6, 5.0),
+	Vector3.new(0, 4.0, 8.4),
 }
 
 local attackState = {} -- [Player] = {Object = BasePart, Until = clock}
@@ -1196,7 +1238,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 				and os.clock() < attack.Until
 			-- 0.0.19 animasi responsif tanpa kalkulasi idle berat:
 			-- pemain idle dianimasikan ~20Hz, menyerang tiap frame.
-			if not attacking and heartbeatFrame % 3 ~= 0 then
+			if not attacking and heartbeatFrame % 2 ~= 0 then
 				continue
 			end
 			for index, model in ipairs(models) do
@@ -1209,7 +1251,9 @@ RunService.Heartbeat:Connect(function(deltaTime)
 						local offset = FOLLOW_OFFSETS[index]
 							or Vector3.new(0, 2.5, 4 + index)
 						model:PivotTo(root.CFrame
-							* CFrame.new(offset))
+							* CFrame.new(offset)
+							* CFrame.Angles(0,
+								model:GetAttribute("MeshYaw") or 0, 0))
 						continue
 					end
 					local target
@@ -1234,8 +1278,8 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					else
 						local offset = FOLLOW_OFFSETS[index]
 							or Vector3.new(0, 2.5, 4 + index)
-						local ownBob = math.sin(now * 4.2 + index * 1.4)
-							* 0.42
+						local ownBob = math.sin(now * 5.2 + index * 1.4)
+							* 0.62
 						local targetPosition = (root.CFrame * CFrame.new(
 							offset.X, offset.Y + ownBob, offset.Z)).Position
 						target = CFrame.lookAt(targetPosition,
@@ -1243,11 +1287,17 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					end
 					-- Miring hidup: roll bergoyang + menunduk saat pingsan.
 					local fainted = model:GetAttribute("Fainted") == true
-					local roll = math.sin(now * 3.4 + index * 1.7) * 0.16
+					local roll = math.sin(now * 4.4 + index * 1.7) * 0.30
 						+ strike * 0.55 * (index % 2 == 0 and 1 or -1)
 					local pitch = fainted and 0.85
-						or math.sin(now * 3.8 + index) * 0.10 + strike * 0.65
-					target = target * CFrame.Angles(pitch, 0, roll)
+						or math.sin(now * 4.8 + index) * 0.18 + strike * 0.65
+					-- 0.0.20: yaw mesh + goyangan kepala hidup;
+					-- wajah ke arah gerak/target, bukan punggung.
+					local sway = math.sin(now * 3.1 + index * 2.0) * 0.22
+					target = target
+						* CFrame.Angles(0,
+							(model:GetAttribute("MeshYaw") or 0) + sway, 0)
+						* CFrame.Angles(pitch, 0, roll)
 					-- Regen HP pelan di luar pertarungan.
 					local hp = model:GetAttribute("HP") or 0
 					local maxHp = model:GetAttribute("MaxHP") or hp
@@ -1269,8 +1319,8 @@ RunService.Heartbeat:Connect(function(deltaTime)
 							base = bodyPart.Size
 							bodyPart:SetAttribute("BaseSize", base)
 						end
-						local squash = 1 + math.sin(now * 4.2
-							+ index * 1.4) * 0.05 - strike * 0.10
+						local squash = 1 + math.sin(now * 5.2
+							+ index * 1.4) * 0.10 - strike * 0.14
 						bodyPart.Size = Vector3.new(
 							base.X * (2 - squash) ^ 0.5,
 							base.Y * squash,
@@ -1913,12 +1963,12 @@ local function hatchEgg(player, mapId, isGold, quiet)
 		local root = character
 			and character:FindFirstChild("HumanoidRootPart")
 		if root then
-			local eggPos = root.Position + root.CFrame.LookVector * 5
-				+ Vector3.new(0, 2.6, 0)
+			local eggPos = root.Position + root.CFrame.LookVector * 4
+				+ Vector3.new(0, 2.2, 0)
 			local egg = Instance.new("Part")
 			egg.Name = "HatchingEgg"
 			egg.Shape = Enum.PartType.Ball
-			egg.Size = Vector3.new(2.6, 3.4, 2.6)
+			egg.Size = Vector3.new(1.7, 2.3, 1.7)
 			egg.Color = rarity.Color
 			egg.Material = Enum.Material.SmoothPlastic
 			egg.Anchored = true
@@ -1945,7 +1995,7 @@ local function hatchEgg(player, mapId, isGold, quiet)
 					for crack = 1, 3 do
 						local line = Instance.new("Part")
 						line.Name = "EggCrack"
-						line.Size = Vector3.new(0.22, 2.6, 0.22)
+						line.Size = Vector3.new(0.16, 1.7, 0.16)
 						line.Color = Color3.fromRGB(255, 250, 220)
 						line.Material = Enum.Material.Neon
 						line.Anchored = true
@@ -1953,7 +2003,7 @@ local function hatchEgg(player, mapId, isGold, quiet)
 						line.CanQuery = false
 						line.CFrame = CFrame.new(eggPos)
 							* CFrame.Angles(0, crack * 2.1, 0.5)
-							* CFrame.new(0, 0, -1.25)
+							* CFrame.new(0, 0, -0.82)
 						line.Parent = Workspace
 						task.delay(0.45, function()
 							line:Destroy()
