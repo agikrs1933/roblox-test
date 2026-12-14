@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataStoreService = game:GetService("DataStoreService")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+local HttpService = game:GetService("HttpService")
 
 local Config = require(ReplicatedStorage:WaitForChild("GameConfig"))
 
@@ -49,9 +50,13 @@ local playerData = {} -- [Player] = {Gold, Gems, Rebirths, Dragons, World2Unlock
 local followerModels = {} -- [Player] = {Model, ...}
 local lastActionAt = {} -- [Player] = {[aksi]=clock} debounce per aksi
 local loadFailed = {} -- [Player]=true: load gagal, JANGAN timpa save lama
-local savingPlayers = {} -- [Player]=true: SetAsync sedang berjalan
+local savingPlayers = {} -- [Player]=true: save sedang berjalan
 local saveDirty = {} -- [Player]=true: ada perubahan saat save berjalan
 local saveScheduled = {} -- [Player]=true: requestSave sudah terjadwal
+local sessionLock = {} -- [Player]=sessionId: session lock milik sesi ini
+local serverClosing = false -- BindToClose berjalan: tolak load baru
+local SESSION_LOCK_TTL = 120 -- detik; crash = lock kedaluwarsa sendiri
+local SESSION_LOCK_REFRESH = 60 -- detik; refresh jauh sebelum TTL habis
 local rebirthArmedAt = {} -- [Player]=clock konfirmasi Rebirth via pad
 local MAX_CURRENCY = 1000000000000000 -- 1e15, jauh di atas ekonomi normal
 
@@ -1387,46 +1392,262 @@ local function sanitizeData(raw)
 	return data
 end
 
-local function loadData(player)
-	if not dataStore then
-		return starterData()
+-- ===== Session lock DataStore (0.0.16) =====
+-- Lock disimpan di record yang sama dengan data pemain (field
+-- _SessionLock = {sessionId, jobId, expiresAt}) agar acquire/load,
+-- save, refresh, dan release atomik dalam satu UpdateAsync per key:
+-- tidak ada celah dua key yang tidak sinkron. sanitizeData
+-- mengabaikan field ini. Transform yang mengembalikan nil membatalkan
+-- penulisan, jadi sesi lain tidak pernah ditimpa. Server crash:
+-- tidak ada yang memperpanjang lock, ia kedaluwarsa sendiri maksimal
+-- SESSION_LOCK_TTL detik lalu boleh diambil alih sesi baru.
+
+local function newSessionId()
+	local ok, guid = pcall(function()
+		return HttpService:GenerateGUID(false)
+	end)
+	if ok and type(guid) == "string" and guid ~= "" then
+		return guid
 	end
-	-- Retry: kegagalan sesaat (throttle/jaringan) tidak boleh membuat
-	-- pemain mulai dari nol lalu autosave menimpa save aslinya.
-	local result = nil
-	for attempt = 1, 3 do
-		local ok, value = pcall(function()
-			return dataStore:GetAsync("player_" .. player.UserId)
-		end)
-		if ok then
-			if value ~= nil and type(value) ~= "table" then
-				-- Data korup: jangan timpa, main sesi saja.
-				loadFailed[player] = true
-				warn("[HatchADragon] Data korup untuk " .. player.Name
-					.. ", save lama tidak ditimpa")
-				return starterData()
-			end
-			return sanitizeData(value)
-		end
-		result = value
-		if attempt < 3 then
-			task.wait(attempt)
-		end
-	end
-	loadFailed[player] = true
-	warn("[HatchADragon] Gagal memuat data " .. player.Name
-		.. " setelah 3x coba, sesi ini TIDAK disimpan:", result)
-	return starterData()
+	return string.format("%d-%d-%d", os.time(),
+		math.random(1, 1000000000), math.random(1, 1000000000))
 end
 
+local function lockIsActive(lock, now)
+	return type(lock) == "table"
+		and type(lock.sessionId) == "string"
+		and type(lock.expiresAt) == "number"
+		and lock.expiresAt > now
+end
+
+local function shallowCopy(source)
+	local copy = {}
+	for key, value in pairs(source) do
+		copy[key] = value
+	end
+	return copy
+end
+
+local function makeLock(sessionId, now)
+	return {
+		sessionId = sessionId,
+		jobId = game.JobId,
+		expiresAt = now + SESSION_LOCK_TTL,
+	}
+end
+
+-- Lepas lock hanya bila masih milik sessionId ini; lock sesi lain
+-- tidak disentuh. Menunggu save yang sedang berjalan (maks 12 dtk)
+-- agar save terakhir tidak gagal karena lock keburu dilepas.
+-- Kegagalan release tidak fatal: lock kedaluwarsa sendiri.
+local function releaseSessionLock(player, sessionId)
+	sessionId = sessionId or sessionLock[player]
+	if not sessionId or not dataStore then
+		if sessionLock[player] == sessionId then
+			sessionLock[player] = nil
+		end
+		return
+	end
+	local deadline = os.clock() + 12
+	while savingPlayers[player] and os.clock() < deadline do
+		task.wait(0.1)
+	end
+	if sessionLock[player] == sessionId then
+		sessionLock[player] = nil -- hentikan refresh loop
+	end
+	for attempt = 1, 2 do
+		local ok, err = pcall(function()
+			dataStore:UpdateAsync("player_" .. player.UserId,
+				function(old)
+					if type(old) == "table"
+						and type(old._SessionLock) == "table"
+						and old._SessionLock.sessionId == sessionId then
+						local copy = shallowCopy(old)
+						copy._SessionLock = nil
+						return copy
+					end
+					return nil -- bukan milik kita: jangan timpa
+				end)
+		end)
+		if ok then
+			return
+		end
+		if attempt < 2 then
+			task.wait(1)
+		else
+			warn("[HatchADragon] Gagal melepas session lock "
+				.. player.Name .. ", lock kedaluwarsa sendiri:", err)
+		end
+	end
+end
+
+-- Perpanjang lock; hanya bila masih milik sesi ini.
+-- Mengembalikan "ok" | "lost" | "error".
+local function refreshSessionLock(player, sessionId)
+	local outcome = nil
+	local ok, err = pcall(function()
+		dataStore:UpdateAsync("player_" .. player.UserId, function(old)
+			if type(old) == "table"
+				and type(old._SessionLock) == "table"
+				and old._SessionLock.sessionId == sessionId then
+				outcome = "ok"
+				local copy = shallowCopy(old)
+				copy._SessionLock = makeLock(sessionId, os.time())
+				return copy
+			end
+			outcome = "lost"
+			return nil
+		end)
+	end)
+	if not ok then
+		warn("[HatchADragon] Gagal refresh session lock "
+			.. player.Name .. ":", err)
+		return "error"
+	end
+	return outcome or "error"
+end
+
+local function startLockRefreshLoop(player, sessionId)
+	task.spawn(function()
+		while sessionLock[player] == sessionId
+			and player.Parent and not serverClosing do
+			task.wait(SESSION_LOCK_REFRESH)
+			if sessionLock[player] ~= sessionId
+				or not player.Parent or serverClosing then
+				break
+			end
+			local result = refreshSessionLock(player, sessionId)
+			local retries = 0
+			while result == "error" and retries < 2
+				and sessionLock[player] == sessionId
+				and player.Parent and not serverClosing do
+				retries += 1
+				-- Backoff 5, 10 dtk; TTL 120 dtk memberi margin.
+				task.wait(retries * 5)
+				result = refreshSessionLock(player, sessionId)
+			end
+			if result == "lost" and sessionLock[player] == sessionId then
+				-- Sesi lain mengambil alih (mis. lock sempat
+				-- kedaluwarsa): berhenti menyimpan agar tidak
+				-- menimpa progres sesi yang aktif.
+				sessionLock[player] = nil
+				loadFailed[player] = true
+				warn("[HatchADragon] Session lock " .. player.Name
+					.. " diambil sesi lain, sesi ini tidak disimpan")
+				notify(player, "Sesi ini diambil alih server lain, "
+					.. "progres sesi ini tidak disimpan agar data "
+					.. "aman. Keluar lalu masuk lagi ya.",
+					Color3.fromRGB(255, 150, 150))
+				break
+			end
+		end
+	end)
+end
+
+-- Muat data + ambil session lock secara atomik dalam satu
+-- UpdateAsync. Mengembalikan (data, status):
+-- "ok" | "locked" | "failed" | "nostore" | "left".
+-- Status locked/failed/left: loadFailed diset, sesi TIDAK disimpan
+-- dan data lama tidak ditimpa (perbaikan 0.0.15 dipertahankan).
+local function loadData(player)
+	if not dataStore then
+		return starterData(), "nostore"
+	end
+	local sessionId = newSessionId()
+	local errorRetries = 0
+	local lockedRetries = 0
+	while true do
+		local outcome = nil -- acquired | locked | corrupt
+		local rawSnapshot = nil
+		local ok, err = pcall(function()
+			dataStore:UpdateAsync("player_" .. player.UserId,
+				function(old)
+					if old ~= nil and type(old) ~= "table" then
+						outcome = "corrupt"
+						return nil
+					end
+					local lock = old and old._SessionLock
+					if lockIsActive(lock, os.time())
+						and lock.sessionId ~= sessionId then
+						outcome = "locked"
+						return nil -- jangan timpa sesi aktif lain
+					end
+					-- Lock kosong/kedaluwarsa/milik kita sendiri
+					-- (retry setelah error yang ternyata
+					-- ter-commit): ambil alih + snapshot data.
+					outcome = "acquired"
+					rawSnapshot = old
+					local copy = old and shallowCopy(old) or {}
+					copy._SessionLock = makeLock(sessionId, os.time())
+					return copy
+				end)
+		end)
+		if ok and outcome == "acquired" then
+			sessionLock[player] = sessionId
+			return sanitizeData(rawSnapshot), "ok"
+		end
+		if ok and outcome == "corrupt" then
+			-- Data korup: jangan timpa, main sesi saja.
+			loadFailed[player] = true
+			warn("[HatchADragon] Data korup untuk " .. player.Name
+				.. ", save lama tidak ditimpa")
+			return starterData(), "failed"
+		end
+		if ok and outcome == "locked" then
+			lockedRetries += 1
+			-- Tunggu sebentar: kasus umum adalah server lama
+			-- belum selesai release saat pemain rejoin/teleport.
+			-- Bila tetap terkunci, masuk mode sesi tidak disimpan.
+			if lockedRetries > 4 or not player.Parent
+				or serverClosing then
+				loadFailed[player] = true
+				warn("[HatchADragon] Data " .. player.Name
+					.. " terkunci sesi lain, sesi ini TIDAK disimpan")
+				return starterData(), "locked"
+			end
+			task.wait(3)
+		else
+			-- Error DataStore: retry 3x total seperti 0.0.15 agar
+			-- kegagalan sesaat tidak membuat pemain mulai dari
+			-- nol lalu autosave menimpa save aslinya.
+			errorRetries += 1
+			if errorRetries >= 3 or not player.Parent
+				or serverClosing then
+				loadFailed[player] = true
+				warn("[HatchADragon] Gagal memuat data " .. player.Name
+					.. " setelah 3x coba, sesi ini TIDAK disimpan:",
+					err)
+				-- UpdateAsync yang error mungkin tetap ter-commit
+				-- di server: bersihkan lock bila ternyata milik
+				-- kita (release tidak menyentuh lock sesi lain).
+				task.spawn(releaseSessionLock, player, sessionId)
+				return starterData(), "failed"
+			end
+			task.wait(errorRetries) -- backoff 1, 2 dtk
+		end
+		if not player.Parent or serverClosing then
+			-- Keluar/server tutup saat menunggu retry; pada jalur
+			-- ini lock belum diambil.
+			loadFailed[player] = true
+			return starterData(), "left"
+		end
+	end
+end
+
+-- Save terserialisasi (0.0.15) + hanya bila lock masih milik sesi
+-- ini, dicek atomik di dalam transform UpdateAsync. Save sekaligus
+-- memperpanjang lock. Lock hilang/diambil sesi lain: save
+-- dibatalkan tanpa menimpa, sesi beralih ke mode tidak disimpan.
 local function saveData(player)
 	local data = playerData[player]
-	if not data or not dataStore or loadFailed[player] then
+	local sessionId = sessionLock[player]
+	if not data or not dataStore or loadFailed[player]
+		or not sessionId then
 		return
 	end
 	if savingPlayers[player] then
-		-- Save lain sedang berjalan: tandai kotor, save ulang setelahnya
-		-- agar snapshot lama tidak menimpa snapshot yang lebih baru.
+		-- Save lain sedang berjalan: tandai kotor, save ulang
+		-- setelahnya agar snapshot lama tidak menimpa yang baru.
 		saveDirty[player] = true
 		return
 	end
@@ -1434,7 +1655,8 @@ local function saveData(player)
 	repeat
 		saveDirty[player] = false
 		data = playerData[player]
-		if not data then
+		if not data or loadFailed[player]
+			or sessionLock[player] ~= sessionId then
 			break
 		end
 		local payload = {
@@ -1454,19 +1676,70 @@ local function saveData(player)
 			Dragons = data.Dragons,
 		}
 		local saved = false
+		local lockLost = false
 		local lastErr = nil
 		for attempt = 1, 3 do
+			local outcome = nil -- saved | lost
 			local ok, err = pcall(function()
-				dataStore:SetAsync("player_" .. player.UserId, payload)
+				dataStore:UpdateAsync("player_" .. player.UserId,
+					function(old)
+						if old == nil then
+							-- Record belum ada: tidak ada lock
+							-- sesi lain, tulis + klaim lock.
+							outcome = "saved"
+							local copy = shallowCopy(payload)
+							copy._SessionLock =
+								makeLock(sessionId, os.time())
+							return copy
+						end
+						if type(old) == "table"
+							and type(old._SessionLock) == "table"
+							and old._SessionLock.sessionId
+								== sessionId then
+							-- Lock masih milik kita (termasuk
+							-- baru kedaluwarsa tapi belum
+							-- diambil sesi lain): simpan +
+							-- perpanjang lock sekaligus.
+							outcome = "saved"
+							local copy = shallowCopy(payload)
+							copy._SessionLock =
+								makeLock(sessionId, os.time())
+							return copy
+						end
+						-- Lock milik sesi lain / hilang / data
+						-- korup: JANGAN timpa.
+						outcome = "lost"
+						return nil
+					end)
 			end)
-			if ok then
+			if ok and outcome == "saved" then
 				saved = true
 				break
 			end
+			if ok and outcome == "lost" then
+				lockLost = true
+				break -- retry tidak mengembalikan lock
+			end
 			lastErr = err
 			if attempt < 3 then
-				task.wait(attempt)
+				task.wait(attempt) -- backoff 1, 2 dtk
 			end
+		end
+		if lockLost then
+			if sessionLock[player] == sessionId then
+				sessionLock[player] = nil
+				loadFailed[player] = true
+				warn("[HatchADragon] Session lock " .. player.Name
+					.. " hilang/diambil sesi lain, save dibatalkan "
+					.. "dan sesi ini tidak disimpan lagi")
+				if player.Parent then
+					notify(player, "Sesi ini diambil alih server "
+						.. "lain, progres sesi ini tidak disimpan "
+						.. "agar data aman. Keluar lalu masuk lagi ya.",
+						Color3.fromRGB(255, 150, 150))
+				end
+			end
+			break
 		end
 		if not saved then
 			warn("[HatchADragon] Gagal menyimpan data "
@@ -1477,7 +1750,7 @@ local function saveData(player)
 end
 
 -- Save tertunda terkoalesi (mis. setelah hatch): banyak hatch cepat
--- cukup satu SetAsync, tidak menabrak throttle DataStore.
+-- cukup satu UpdateAsync, tidak menabrak throttle DataStore.
 local function requestSave(player)
 	if saveScheduled[player] then
 		return
@@ -2939,16 +3212,28 @@ local function onPlayerAdded(player)
 	end
 	leaderstats.Parent = player
 
-	local loaded = loadData(player)
-	-- Pemain bisa keluar saat GetAsync berjalan: jangan pasang data
-	-- (dan jangan autosave menimpa save-nya) setelah ia pergi.
-	if not player.Parent then
+	local loaded, loadStatus = loadData(player)
+	-- Pemain bisa keluar (atau server tutup) saat load berjalan:
+	-- jangan pasang data setelah ia pergi, dan lepas lock yang
+	-- mungkin sudah diambil agar rejoin tidak menunggu kedaluwarsa.
+	if not player.Parent or serverClosing then
+		releaseSessionLock(player)
 		loadFailed[player] = nil
+		sessionLock[player] = nil
 		return
 	end
 	playerData[player] = loaded
-	if loadFailed[player] then
+	if loadStatus == "locked" then
 		-- Tunda agar handler Notify client sudah terhubung.
+		task.delay(3, function()
+			if player.Parent then
+				notify(player, "Datamu sedang aktif di server lain, "
+					.. "sesi ini tidak disimpan agar progresmu aman. "
+					.. "Keluar lalu masuk lagi ya.",
+					Color3.fromRGB(255, 150, 150))
+			end
+		end)
+	elseif loadFailed[player] then
 		task.delay(3, function()
 			if player.Parent then
 				notify(player, "Data gagal dimuat, sesi ini tidak "
@@ -2957,6 +3242,9 @@ local function onPlayerAdded(player)
 					Color3.fromRGB(255, 150, 150))
 			end
 		end)
+	end
+	if loadStatus == "ok" and sessionLock[player] then
+		startLockRefreshLoop(player, sessionLock[player])
 	end
 	syncStats(player)
 	rebuildFollowers(player)
@@ -2977,7 +3265,10 @@ for _, player in ipairs(Players:GetPlayers()) do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	-- Save terakhir dulu, baru lepas lock (release menunggu save
+	-- yang sedang berjalan agar snapshot terakhir ikut tersimpan).
 	saveData(player)
+	releaseSessionLock(player)
 	playerData[player] = nil
 	for _, model in ipairs(followerModels[player] or {}) do
 		dragonHpBars[model] = nil
@@ -2988,6 +3279,8 @@ Players.PlayerRemoving:Connect(function(player)
 	loadFailed[player] = nil
 	rebirthArmedAt[player] = nil
 	saveScheduled[player] = nil
+	sessionLock[player] = nil
+	saveDirty[player] = nil
 	local folder = dragonsRoot:FindFirstChild(tostring(player.UserId))
 	if folder then
 		folder:Destroy()
@@ -2995,13 +3288,16 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 game:BindToClose(function()
+	serverClosing = true
 	-- Paralel: retry satu pemain tidak menunda save pemain lain
-	-- sampai batas waktu BindToClose habis.
+	-- sampai batas waktu BindToClose habis. Save lalu release lock
+	-- agar server berikutnya tidak menunggu lock kedaluwarsa.
 	local pending = 0
 	for _, player in ipairs(Players:GetPlayers()) do
 		pending += 1
 		task.spawn(function()
 			saveData(player)
+			releaseSessionLock(player)
 			pending -= 1
 		end)
 	end
@@ -3014,7 +3310,7 @@ end)
 task.spawn(function()
 	while true do
 		task.wait(120)
-		-- Autosave bertahap agar tidak semua SetAsync di tick yang sama.
+		-- Autosave bertahap agar tidak semua UpdateAsync di tick yang sama.
 		for index, player in ipairs(Players:GetPlayers()) do
 			task.delay((index - 1) * 0.5, function()
 				if player.Parent and playerData[player] then
