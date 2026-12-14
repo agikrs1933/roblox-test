@@ -1,0 +1,19 @@
+Performa Patch 0.0.23 game Roblox:
+
+**Kelebihan:**
+
+1. Naga mesh Chibi dengan 12,8-13,9k tri terlihat menarik dan detail.
+2. Overlay sayap dan ekor per naga menambahkan efek visual yang menarik.
+3. Heartbeat animasi kepakan, banking, dan ekor memberikan kesan hidup pada naga.
+
+**Kekurangan:**
+
+1. Risiko FPS rendah pada perangkat low-end karena banyaknya tri pada mesh naga.
+2. Kuota HP mungkin terganggu karena animasi yang intensif.
+
+**Saran Hemat:**
+
+1. **Optimalkan Mesh Naga**: Perhatikan detail dan tekstur pada mesh naga, lakukan optimasi untuk mengurangi jumlah tri.
+2. **Sederhanakan Animasi**: Kurangi intensitas animasi kepakan, banking, dan ekor untuk mengurangi beban komputasi.
+3. **Gunakan Animasi yang Efisien**: Pilih animasi yang lebih sederhana dan efektif untuk mengurangi beban komputasi.
+4. **Pilih Perangkat

@@ -65,7 +65,7 @@ missionLabel.TextWrapped = true
 reveal.ZIndex = 20
 local versionLabel = topBar:FindFirstChild("VersionLabel")
 if versionLabel then
-	versionLabel.Text = "v0.0.22"
+	versionLabel.Text = "v0.0.23"
 end
 
 -- 0.0.19 indikator session lock: hijau = data terkunci aman di

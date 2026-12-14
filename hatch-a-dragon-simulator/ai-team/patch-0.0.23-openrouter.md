@@ -1,0 +1,3 @@
+# reviewer: Review desain+ekonomi patch 0.0.23 Hatch A Dragon Simulator: naga chibi imut garang secukupnya, skala rarity 0.52-1.38 God 1.55-1.9, formasi V lebar, kepakan terbang. Ekonomi/rarity/drop/God Tier TIDAK diubah. Apakah desain sesuai keluhan pemilik (jelek, membelakangi, menumpuk) dan aman ekonomi? Ringkas Bahasa Indonesia.
+
+Desain V formation lebar + flying formation memiliki potensi menumpuk/membelakangi layar jika hitbox/render tidak dioptimasi, namun "chibi imut" sesuai tren visual saat ini. Ekonomi tetap aman karena rarity/drop/God Tier (0.52–1.38 & 1.55–1.9) tidak diubah, sehingga keseimbangan ekonomi tidak terganggu. Masalah utama hanyalah tampilan/UX, bukan mekanika ekonomi.

@@ -651,26 +651,24 @@ local function buildDragonModel(dragon)
 	local rarity = Config.GetRarity(dragon.Rarity)
 	local template = dragonTemplates[dragon.MapId or 1]
 	if template then
-		-- 0.0.22: mesh naga sungguhan (badan horizontal, leher,
-		-- moncong, sayap besar, ekor panjang). Makin tinggi rarity
-		-- makin GARANG dan mencolok dari jauh: ukuran naik tegas,
-		-- tanduk/duri/sayap overlay membesar, alis/mata/taring makin
-		-- tegas, warna makin pekat menyala, aura makin kuat.
-		-- Basic kecil jinak; Secret/God raksasa garang.
+		-- 0.0.23: mesh chibi IMUT (kepala besar bulat, mata besar,
+		-- pipi pink, badan mungil) garang secukupnya; rarity makin
+		-- tinggi makin besar/garang. Ukuran keseluruhan diturunkan
+		-- ~40% dari 0.0.22 agar tidak memenuhi layar HP.
 		local model = template:Clone()
 		model.Name = dragon.Name
 		local mapId = dragon.MapId or 1
 		local rank = ({ Basic = 1, Uncommon = 2, Rare = 3, Epic = 4,
 			Legendary = 5, Mythical = 6, Secret = 7, God = 8 })[rarity.Name] or 1
 		local rarityScale = {
-			Basic = 0.72, Uncommon = 0.88, Rare = 1.05, Epic = 1.28,
-			Legendary = 1.55, Mythical = 1.85, Secret = 2.15, God = 2.45,
+			Basic = 0.52, Uncommon = 0.62, Rare = 0.72, Epic = 0.85,
+			Legendary = 1.0, Mythical = 1.18, Secret = 1.38, God = 1.55,
 		}
 		local scale = rarityScale[rarity.Name] or 0.72
 		if rarity.Name == "God" then
 			local variant = dragon.GodVariant or "Normal"
-			scale = variant == "Exclusive" and 3.0
-				or variant == "Limited" and 2.75 or 2.45
+			scale = variant == "Exclusive" and 1.9
+				or variant == "Limited" and 1.72 or 1.55
 		end
 		local body = model:FindFirstChildWhichIsA("BasePart", true)
 		if body then
@@ -728,26 +726,26 @@ local function buildDragonModel(dragon)
 		-- Cincin rarity di bawah: makin besar dan menyala per rank.
 		orn("RarityRing", Enum.PartType.Cylinder,
 			Vector3.new(0.16, 3.2 + rank * 0.55, 3.2 + rank * 0.55),
-			Vector3.new(0, -1.55, -0.2), accent,
+			Vector3.new(0, -1.35, -0.1), accent,
 			rank >= 3 and Enum.Material.Neon or nil,
 			CFrame.Angles(0, 0, math.rad(90)), 0.32 - rank * 0.02)
 		-- Wajah garang bertingkat di kepala (z ~ +2,1).
 		for _, side in ipairs({ -1, 1 }) do
 			orn("AngryBrow", Enum.PartType.Wedge,
 				Vector3.new(0.85, 0.30, 0.34) * f,
-				Vector3.new(0.42 * side, 1.02, 2.18),
+				Vector3.new(0.40 * side, 0.66, 1.08),
 				Color3.fromRGB(26, 28, 46), nil,
 				CFrame.Angles(0, math.rad(18 * side), math.rad(-34 * side)))
 			orn("AngryEye", Enum.PartType.Ball,
 				Vector3.new(0.34, 0.13, 0.16) * f,
-				Vector3.new(0.44 * side, 0.82, 2.30),
+				Vector3.new(0.42 * side, 0.46, 1.20),
 				rank >= 4 and Color3.fromRGB(255, 60, 60)
 					or Color3.fromRGB(255, 140, 40),
 				Enum.Material.Neon,
 				CFrame.Angles(0, 0, math.rad(-22 * side)))
 			orn("FierceFang", Enum.PartType.Wedge,
 				Vector3.new(0.20, 0.62, 0.16) * f,
-				Vector3.new(0.30 * side, 0.18, 2.72),
+				Vector3.new(0.26 * side, -0.02, 1.28),
 				Color3.fromRGB(255, 255, 255), nil,
 				CFrame.Angles(math.rad(180), 0, 0))
 			-- Tanduk overlay raksasa menyapu belakang (rank>=2,
@@ -755,15 +753,16 @@ local function buildDragonModel(dragon)
 			if rank >= 2 then
 				orn("GiantHorn", Enum.PartType.Wedge,
 					Vector3.new(0.42, 1.5, 0.42) * f,
-					Vector3.new(0.55 * side, 1.55, 1.55), wing,
+					Vector3.new(0.50 * side, 0.98, 0.42), wing,
 					rank >= 5 and Enum.Material.Neon or nil,
 					CFrame.Angles(math.rad(-42), 0, math.rad(-18 * side)))
 			end
-			-- Sayap overlay berlapis membesar per rank (rank>=3).
-			if rank >= 3 then
+			-- 0.0.23 sayap overlay SEMUA rarity: inilah sayap yang
+			-- mengepak naik-turun jelas saat terbang; membesar per rank.
+			do
 				orn(side < 0 and "LeftWing" or "RightWing", Enum.PartType.Wedge,
-					Vector3.new(2.6, 1.9, 0.14) * (0.6 + rank * 0.14),
-					Vector3.new(2.15 * side, 1.05, -0.55), wing,
+					Vector3.new(2.3, 1.6, 0.13) * (0.72 + rank * 0.10),
+					Vector3.new(1.25 * side, 0.30, -0.38), wing,
 					rank >= 6 and Enum.Material.Neon or nil,
 					CFrame.Angles(0, math.rad(-16 * side),
 						math.rad(-32 * side)), rank >= 6 and 0.18 or 0)
@@ -771,10 +770,10 @@ local function buildDragonModel(dragon)
 		end
 		-- Duri punggung raksasa bertingkat (rank>=2).
 		if rank >= 2 then
-			for i, z in ipairs({ 1.15, 0.55, -0.05, -0.65, -1.25 }) do
+			for i, z in ipairs({ 0.25, -0.15, -0.55, -0.90 }) do
 				orn("SpineSpike" .. i, Enum.PartType.Wedge,
-					Vector3.new(0.44, 1.05 - i * 0.09, 0.44) * f,
-					Vector3.new(0, 1.02 - i * 0.07, z), wing,
+					Vector3.new(0.40, 0.85 - i * 0.08, 0.40) * f,
+					Vector3.new(0, 0.78 - i * 0.06, z), wing,
 					rank >= 5 and Enum.Material.Neon or nil,
 					CFrame.Angles(math.rad(26), 0, 0))
 			end
@@ -784,18 +783,18 @@ local function buildDragonModel(dragon)
 		if mapId == 1 then
 			orn("LeafSprout", Enum.PartType.Ball,
 				Vector3.new(0.85, 0.28, 0.55) * ts,
-				Vector3.new(0.30, 1.52, 1.95),
+				Vector3.new(0.28, 1.02, 0.52),
 				Color3.fromRGB(95, 220, 120), nil,
 				CFrame.Angles(0, 0, math.rad(24)))
 			orn("FlowerCore", Enum.PartType.Ball,
 				Vector3.new(0.42, 0.42, 0.42) * ts,
-				Vector3.new(-0.48, 1.42, 2.05),
+				Vector3.new(-0.44, 0.95, 0.60),
 				Color3.fromRGB(255, 150, 205), Enum.Material.Neon)
 		elseif mapId == 2 then
 			for i, dx in ipairs({ -0.45, 0, 0.45 }) do
 				orn("IceCrystal" .. i, Enum.PartType.Wedge,
 					Vector3.new(0.36, 1.15 - math.abs(dx) * 0.7, 0.36) * ts,
-					Vector3.new(dx, 1.72 - math.abs(dx) * 0.35, 1.85),
+					Vector3.new(dx, 1.18 - math.abs(dx) * 0.30, 0.48),
 					Color3.fromRGB(165, 232, 255), Enum.Material.Neon,
 					CFrame.Angles(math.rad(12), 0, math.rad(-18 * dx * 2)))
 			end
@@ -803,7 +802,7 @@ local function buildDragonModel(dragon)
 			for i, dx in ipairs({ -0.36, 0, 0.36 }) do
 				orn("Flame" .. i, Enum.PartType.Wedge,
 					Vector3.new(0.44, 1.25 - math.abs(dx), 0.44) * ts,
-					Vector3.new(dx, 1.70 - math.abs(dx) * 0.4, 1.82),
+					Vector3.new(dx, 1.16 - math.abs(dx) * 0.35, 0.48),
 					i == 2 and Color3.fromRGB(255, 205, 80)
 						or Color3.fromRGB(255, 120, 55),
 					Enum.Material.Neon,
@@ -813,28 +812,28 @@ local function buildDragonModel(dragon)
 			for i, dx in ipairs({ -0.48, 0, 0.48 }) do
 				orn("WaveFin" .. i, Enum.PartType.Ball,
 					Vector3.new(0.55, 0.95 - math.abs(dx) * 0.5, 0.20) * ts,
-					Vector3.new(dx, 1.58 - math.abs(dx) * 0.35, 1.88),
+					Vector3.new(dx, 1.05 - math.abs(dx) * 0.30, 0.50),
 					Color3.fromRGB(90, 205, 255), Enum.Material.Neon)
 			end
 		elseif mapId == 5 then
 			orn("SkyHalo", Enum.PartType.Cylinder,
 				Vector3.new(0.13, 1.5, 1.5) * ts,
-				Vector3.new(0, 2.05, 1.90),
+				Vector3.new(0, 1.42, 0.50),
 				Color3.fromRGB(255, 220, 110), Enum.Material.Neon,
 				CFrame.Angles(0, 0, math.rad(90)), 0.15)
 			for i = 0, 4 do
 				local ang = i / 5 * math.pi * 2
 				orn("CloudPuff" .. i, Enum.PartType.Ball,
 					Vector3.new(0.55, 0.42, 0.55) * ts,
-					Vector3.new(math.cos(ang) * 0.72, 1.28,
-						1.90 + math.sin(ang) * 0.55),
+					Vector3.new(math.cos(ang) * 0.62, 0.88,
+						0.50 + math.sin(ang) * 0.48),
 					Color3.fromRGB(255, 255, 255))
 			end
 		else
 			for i, pos in ipairs({ { -0.85, 1.75 }, { 0.88, 1.95 }, { 0, 2.25 } }) do
 				orn("GalaxyStar" .. i, Enum.PartType.Ball,
 					Vector3.new(0.36, 0.36, 0.18) * ts,
-					Vector3.new(pos[1], pos[2], 2.0),
+					Vector3.new(pos[1] * 0.8, pos[2] - 0.85, 0.55),
 					Color3.fromRGB(255, 240, 170), Enum.Material.Neon)
 			end
 		end
@@ -842,7 +841,7 @@ local function buildDragonModel(dragon)
 		if rank >= 4 and rarity.Name ~= "God" then
 			local gem = orn("ForeheadGem", Enum.PartType.Ball,
 				Vector3.new(0.5, 0.5, 0.3) * (0.7 + rank * 0.12),
-				Vector3.new(0, 1.22, 2.42), wing, Enum.Material.Neon)
+				Vector3.new(0, 0.78, 1.18), wing, Enum.Material.Neon)
 			local sparkles = Instance.new("ParticleEmitter")
 			sparkles.Rate = 2 + rank
 			sparkles.Lifetime = NumberRange.new(0.5, 1)
@@ -856,22 +855,22 @@ local function buildDragonModel(dragon)
 				local ang = i / 5 * math.pi * 2
 				orn("GoldCrown" .. i, Enum.PartType.Wedge,
 					Vector3.new(0.34, 0.95, 0.34) * (0.7 + rank * 0.12),
-					Vector3.new(math.cos(ang) * 0.58, 1.78,
-						1.92 + math.sin(ang) * 0.58),
+					Vector3.new(math.cos(ang) * 0.48, 1.12,
+						0.50 + math.sin(ang) * 0.48),
 					gold, Enum.Material.Neon)
 			end
 		end
 		if rank >= 6 and rarity.Name ~= "God" then
 			orn("MythicHalo", Enum.PartType.Cylinder,
 				Vector3.new(0.15, 2.1, 2.1),
-				Vector3.new(0, 2.45, 1.92),
+				Vector3.new(0, 1.62, 0.50),
 				Color3.fromRGB(255, 235, 150), Enum.Material.Neon,
 				CFrame.Angles(0, 0, math.rad(90)), 0.18)
 		end
 		if rank >= 5 then
 			-- Aura makin kuat: Legendary tipis, Secret/God pekat.
 			orn("RarityAura", Enum.PartType.Ball,
-				Vector3.new(5.4, 4.2, 6.4), Vector3.new(0, 0.25, 0.1),
+				Vector3.new(3.8, 3.2, 4.2), Vector3.new(0, 0.1, 0),
 				accent, Enum.Material.Neon, nil,
 				0.92 - (rank - 5) * 0.07)
 		end
@@ -880,9 +879,9 @@ local function buildDragonModel(dragon)
 				local ang = i / 6 * math.pi * 2
 				orn("OrbitStar" .. i, Enum.PartType.Ball,
 					Vector3.new(0.42, 0.42, 0.42),
-					Vector3.new(math.cos(ang) * 2.6,
-						1.1 + math.sin(ang * 2) * 0.7,
-						0.4 + math.sin(ang) * 2.6),
+					Vector3.new(math.cos(ang) * 1.8,
+						0.7 + math.sin(ang * 2) * 0.55,
+						0.1 + math.sin(ang) * 1.8),
 					Color3.fromRGB(255, 240, 170), Enum.Material.Neon)
 			end
 		end
@@ -902,25 +901,33 @@ local function buildDragonModel(dragon)
 			for i = 0, 4 do
 				local ang = i / 5 * math.pi * 2
 				local cx = math.cos(ang) * 0.58
-				local cz = 1.92 + math.sin(ang) * 0.58
+				local cz = 0.50 + math.sin(ang) * 0.48
 				if variant == "Exclusive" then
 					orn("GodStarCrown" .. i, Enum.PartType.Ball,
 						Vector3.new(0.46, 0.46, 0.46),
-						Vector3.new(cx, 1.95, cz),
+						Vector3.new(cx, 1.28, cz),
 						Color3.fromRGB(255, 240, 170), Enum.Material.Neon)
 				else
 					orn("GodCrown" .. i, Enum.PartType.Wedge,
 						Vector3.new(0.34, 0.9, 0.34),
-						Vector3.new(cx, 1.82, cz),
+						Vector3.new(cx, 1.16, cz),
 						crownColor, Enum.Material.Neon)
 				end
 			end
+		end
+		-- 0.0.23 ujung ekor overlay: 3 segmen bergelombang sinus
+		-- berdelay mengikuti kepakan (animasi terbang sungguhan).
+		for i = 1, 3 do
+			orn("TailSeg" .. i, Enum.PartType.Ball,
+				Vector3.new(0.42 - i * 0.07, 0.42 - i * 0.07, 0.42 - i * 0.07),
+				Vector3.new(0.35 + i * 0.22, -0.35 + i * 0.30, -1.05 - i * 0.28),
+				accent, rank >= 5 and Enum.Material.Neon or nil)
 		end
 		if body then
 			local billboard = Instance.new("BillboardGui")
 			billboard.Name = "DragonTag"
 			billboard.Size = UDim2.new(2.3, 0, 0.66, 0)
-			billboard.StudsOffset = Vector3.new(0, 2.9, 0)
+			billboard.StudsOffset = Vector3.new(0, 2.15, 0)
 			billboard.AlwaysOnTop = true
 			billboard.MaxDistance = 42
 			billboard.Parent = body
@@ -1424,13 +1431,15 @@ local function rebuildFollowers(player)
 	end
 end
 
+-- 0.0.23 formasi V lebar di samping-belakang player: tidak
+-- menumpuk dan tidak memenuhi layar HP (offset +Z = belakang).
 local FOLLOW_OFFSETS = {
-	Vector3.new(-3.6, 2.4, 3.4),
-	Vector3.new(3.6, 2.4, 3.4),
-	Vector3.new(-3.6, 3.0, 6.6),
-	Vector3.new(3.6, 3.0, 6.6),
-	Vector3.new(0, 3.6, 5.0),
-	Vector3.new(0, 4.0, 8.4),
+	Vector3.new(-5.4, 3.0, 4.8),
+	Vector3.new(5.4, 3.0, 4.8),
+	Vector3.new(-6.4, 3.9, 9.0),
+	Vector3.new(6.4, 3.9, 9.0),
+	Vector3.new(-3.0, 4.8, 12.2),
+	Vector3.new(3.0, 4.8, 12.2),
 }
 
 local attackState = {} -- [Player] = {Object = BasePart, Until = clock}
@@ -1489,8 +1498,9 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					else
 						local offset = FOLLOW_OFFSETS[index]
 							or Vector3.new(0, 2.5, 4 + index)
-						local ownBob = math.sin(now * 5.2 + index * 1.4)
-							* 0.62
+						-- Badan naik-turun mengikuti kepakan 2,5Hz.
+						local ownBob = math.sin(now * 15.7 + index * 1.4)
+							* 0.34
 						local targetPosition = (root.CFrame * CFrame.new(
 							offset.X, offset.Y + ownBob, offset.Z)).Position
 						target = CFrame.lookAt(targetPosition,
@@ -1498,13 +1508,19 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					end
 					-- Miring hidup: roll bergoyang + menunduk saat pingsan.
 					local fainted = model:GetAttribute("Fainted") == true
-					local roll = math.sin(now * 4.4 + index * 1.7) * 0.30
-						+ strike * 0.55 * (index % 2 == 0 and 1 or -1)
+					-- Banking: miring mengikuti laju belok player
+					-- (selisih yaw root) + goyangan kepakan.
+					local yawRate = root.AssemblyAngularVelocity.Y
+					local bank = math.clamp(-yawRate * 0.55, -0.45, 0.45)
+					local roll = bank
+						+ math.sin(now * 15.7 + index * 1.4) * 0.10
+						+ strike * 0.45 * (index % 2 == 0 and 1 or -1)
 					local pitch = fainted and 0.85
-						or math.sin(now * 4.8 + index) * 0.18 + strike * 0.65
+						or math.sin(now * 15.7 + index * 1.4 - 0.7) * 0.13
+							+ strike * 0.55
 					-- 0.0.20: yaw mesh + goyangan kepala hidup;
 					-- wajah ke arah gerak/target, bukan punggung.
-					local sway = math.sin(now * 3.1 + index * 2.0) * 0.22
+					local sway = math.sin(now * 2.6 + index * 2.0) * 0.14
 					target = target
 						* CFrame.Angles(0,
 							(model:GetAttribute("MeshYaw") or 0) + sway, 0)
@@ -1530,16 +1546,18 @@ RunService.Heartbeat:Connect(function(deltaTime)
 							base = bodyPart.Size
 							bodyPart:SetAttribute("BaseSize", base)
 						end
-						local squash = 1 + math.sin(now * 5.2
-							+ index * 1.4) * 0.10 - strike * 0.14
+						local squash = 1 + math.sin(now * 15.7
+							+ index * 1.4) * 0.06 - strike * 0.12
 						bodyPart.Size = Vector3.new(
 							base.X * (2 - squash) ^ 0.5,
 							base.Y * squash,
 							base.Z * (2 - squash) ^ 0.5)
 					end
 					-- Kepakan sayap: putar sayap mengelilingi badan.
-					local flap = math.sin(os.clock() * (attacking and 16 or 10)
-						+ index * 1.3) * 0.55
+					-- Kepakan penuh 2,5Hz (serang lebih cepat),
+					-- amplitudo besar agar terbang terasa sungguhan.
+					local flap = math.sin(now * (attacking and 22 or 15.7)
+						+ index * 1.4) * 0.85
 					local pivot = model:GetPivot()
 					local wings = wingCache[model]
 					if not wings then
@@ -1552,10 +1570,38 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					for _, side in ipairs({ -1, 1 }) do
 						local wing = wings[side < 0 and 1 or 2]
 						if wing then
+							local ds = model:GetAttribute("DragonScale") or 1
 							wing.CFrame = pivot
-								* CFrame.new(2.05 * side, 0.55, 0.42)
-								* CFrame.Angles(0, math.rad(18 * side),
-									math.rad(-30 * side) + flap * side)
+								* CFrame.new(1.30 * side * ds, 0.32 * ds,
+									-0.38 * ds)
+								* CFrame.Angles(0, math.rad(14 * side),
+									math.rad(-24 * side) + flap * side)
+						end
+					end
+					-- Ekor bergelombang sinus berdelay per segmen.
+					local ds2 = model:GetAttribute("DragonScale") or 1
+					local tails = wingCache[model] and wingCache[model].Tails
+					if not tails then
+						tails = {
+							model:FindFirstChild("TailSeg1"),
+							model:FindFirstChild("TailSeg2"),
+							model:FindFirstChild("TailSeg3"),
+						}
+						if wingCache[model] then
+							wingCache[model].Tails = tails
+						end
+					end
+					for i = 1, 3 do
+						local seg = tails[i]
+						if seg then
+							local wave = math.sin(now * 9 - i * 0.9
+								+ index * 1.4) * 0.30 * i
+							seg.CFrame = pivot * CFrame.new(
+								(0.35 + i * 0.22 + wave) * ds2,
+								(-0.35 + i * 0.30
+									+ math.sin(now * 15.7 + index * 1.4
+										- i * 0.5) * 0.12) * ds2,
+								(-1.05 - i * 0.28) * ds2)
 						end
 					end
 				end

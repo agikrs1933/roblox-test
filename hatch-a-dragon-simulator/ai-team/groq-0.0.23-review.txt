@@ -1,0 +1,18 @@
+**Risiko Bug / Performansi**
+
+| Perubahan | Potensi Risiko | Solusi / Tips |
+|-----------|----------------|---------------|
+| **Scale rarity** (0.52‑1.38 / 1.55‑1.9) | Tidak ada masalah performa; hanya nilai konstan. | Pastikan nilai tidak overflow pada mesh/scaling. |
+| **Wing overlay** `CFrame.new(1.30*side*ds,0.32*ds,-0.38*ds)` | Jika `side` atau `ds` berubah tiap frame, CFrame re‑build setiap update bisa beban kecil. | Cache `CFrame.new` atau gunakan `CFrame.Angles` jika hanya rotasi. |
+| **Tail segmen 3** `FindFirstChild` tiap `Heartbeat` | `FindFirstChild` di setiap heartbeat (20‑60 fps) untuk setiap naga dapat menurunkan FPS, terutama bila ada ratusan naga. | Cache hasil pencarian di tabel atau gunakan `GetChildren()` sekali saat spawn. |
+| **Banking clamp** `root.AssemblyAngularVelocity.Y clamp 0.45` | Clamp yang terlalu ketat bisa membuat pergerakan terasa “kaku”. | Uji feel; pertimbangkan menggunakan lerp pada nilai clamp. |
+| **V‑formation offset** `x ±5.4..6.4, z 4.8..12.2` | Bisa menyebabkan tabrakan antar naga jika posisi teratur tidak dihitung dengan benar. | Tambahkan pengecekan collision atau gunakan `HumanoidRootPart` collision group “Non‑Collide”. |
+| **Bob‑sinkron kepakan** | Jika bobbing dihitung dari waktu global, semua naga akan sinkron; bisa mengurangi variasi. | Pertimbangkan menambahkan `Math.random()` kecil pada offset waktu. |
+
+**Kesimpulan**
+
+- **Bug potensial**: `FindFirstChild` per heartbeat adalah titik lemah. Cache atau gunakan event `ChildAdded/Removed` jika tail bisa berubah.
+- **Performansi**: Semua perubahan selain tail detection tidak signifikan. Caching tail segmen akan membuat game tetap responsif bahkan dengan banyak naga.
+- **Layak Publish Privat**: Ya, asalkan Anda telah menguji dengan jumlah naga yang diharapkan. Pastikan cache tail dan periksa collision di formation. Untuk publikasi publik, pertimbangkan optimasi lebih lanjut pada deteksi anak dan penggunaan `CFrame` minimal.
+
+**Rekomendasi**: Cache `TailSegment` saat spawn, tambahkan komentar kode, dan lakukan profiling pada server‑side untuk memastikan fps > 60. Setelah itu, patch 0.0.23 layak dipublish secara privat.

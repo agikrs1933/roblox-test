@@ -171,11 +171,11 @@ MESH_BOUNDS = {
     "cloud": (7.5, 6.31, 3.95),
     "minion": (4.17, 5.23, 4.11),
     "minion_elite": (4.17, 5.82, 4.11),
-    # 0.0.22 naga sungguhan: wingspan x tinggi x panjang badan+ekor
-    "dragon": (5.99, 3.50, 5.88),
-    "dragon1": (5.99, 3.50, 5.88), "dragon2": (5.99, 3.77, 5.88),
-    "dragon3": (5.99, 3.53, 5.88), "dragon4": (5.99, 3.48, 5.88),
-    "dragon5": (5.99, 3.43, 5.88), "dragon6": (5.99, 3.31, 5.88),
+    # 0.0.23 naga chibi imut: lebar x tinggi x panjang (bounds GLB)
+    "dragon": (2.6, 3.5, 3.428),
+    "dragon1": (2.6, 3.5, 3.428), "dragon2": (2.6, 3.54, 3.428),
+    "dragon3": (2.6, 3.4, 3.428), "dragon4": (2.6, 3.344, 3.428),
+    "dragon5": (2.6, 3.37, 3.428), "dragon6": (2.6, 3.037, 3.428),
 }
 
 
@@ -1418,7 +1418,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.22"))
+                "Hatch A Dragon Simulator\nVersi 0.0.23"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),
@@ -1738,7 +1738,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.22")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.23")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),

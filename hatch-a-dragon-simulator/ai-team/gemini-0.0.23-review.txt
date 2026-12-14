@@ -1,0 +1,19 @@
+**Laporan Status Pimpinan Gemini – Hatch A Dragon Simulator (Patch 0.0.23 PRIVAT v49)**
+
+*   **Review Singkat:** 
+    *   **Visual & Animasi:** 6 map, chibi 60% (turun ~40%), formasi V, kepakan 2,5Hz, bob, banking, ekor gelombang, dive & napas elemen **SUKSES** secara teoritis & lolos review Groq/OpenRouter.
+    *   **Performa:** Lampu kuning dari Cloudflare. Risiko *drop* FPS pada HP kelas menengah-bawah akibat beban render 6 map + logika kawanan (flocking) bersamaan. **Belum divalidasi langsung di perangkat fisik pemilik.**
+
+---
+
+### **Perintah Patch 0.0.24 (Eksekusi Konkret):**
+
+1.  **Optimasi Performa Seluler (Prioritas Utama):**
+    *   Terapkan *LOD (Level of Detail)* agresif untuk jarak >50m pada ke-6 map.
+    *   Batasi *draw call* partikel napas elemen saat naga dalam jumlah banyak di layar.
+2.  **Validasi Hardware Fisik:**
+    *   Wajibkan uji coba langsung (*playtest*) pada minimal 2 spesifikasi HP berbeda (Low-End & Mid-Range) untuk mengukur kestabilan 30/60 FPS.
+3.  **Penyempurnaan Fisika Kawanan:**
+    *   Tambahkan *frame-rate throttling* pada algoritma formasi V dan ekor bergelombang agar tidak membebani CPU mobile.
+
+*Aturan inti, keamanan ekonomi, dan integritas desain tetap terkunci.* Lanjutkan eksekusi Patch 0.0.24.

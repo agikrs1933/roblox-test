@@ -1,0 +1,60 @@
+*Mengambil napas dalam-dalam, menyalakan terminal hologram markas besar Hatch A Dragon Simulator.* 
+
+Dimengerti, Pemilik. Teguran diterima dan divalidasi. Kegagalan visual v0.0.22 (naga membelakangi layar, menumpuk, dan kaku seperti patung jelek) resmi berakhir hari ini. 
+
+Untuk **Patch 0.0.23**, kita rombak total estetika dan mekanik visual tanpa menyentuh *rarity*, *drop rate*, status God Tier, atau batas *skill* (Aturan Terlindungi aman). 
+
+Berikut adalah **Desain Konkret Patch 0.0.23**:
+
+### 1. Proporsi Chibi (Imut tapi Garang Secukupnya)
+*   **Kepala:** Besar (45% dari total volume tubuh) dengan dahi agak menonjol.
+*   **Badan:** Mungil bulat (chibi sphere), empuk dipandang.
+*   **Mata:** Anime-style besar berkilau (glow effect), ekspresif (berkedip tiap 3 detik).
+*   **Pipi:** Chubby gembul yang memantulkan cahaya elemennya.
+*   **Tanduk & Ekor:** Proporsi tajam mengecil di ujung agar kesan "naga galak" tetap ada meski badannya imut.
+*   **Sayap:** Lebar proporsional (1.5x ukuran badan) agar realistis dipakai terbang, tidak kekecilan.
+
+### 2. Skema Warna (6 Map & 6 Rarity)
+*   **Warna Dasar Map:**
+    *   *Daun:* Hijau Zamrud & Kuning Lemon.
+    *   *Es:* Biru Kristal & Putih Salju.
+    *   *Api:* Merah Lava & Oranye Terakota.
+    *   *Laut:* Toska & Biru Indigo.
+    *   *Langit:* Ungu Lavendel & Emas Mentari.
+    *   *Galaksi:* Hitam Kosmik & Magenta Neon.
+*   **Evolusi Rarity (Makin Tinggi, Makin Garang):**
+    *   *Common/Uncommon:* Warna solid polos, tanduk tumpul.
+    *   *Rare/Epic:* Gradasi warna + aksen duri sisik minimalis di punggung.
+    *   *Legendary/God Tier:* Efek partikel menyala (aura elemen), warna metalik/translucent, tanduk bercabang tajam, mata menyala tanpa pupil (glow-fierce).
+
+### 3. Ekspresi Wajah
+*   **Idle:** Tersenyum miring penuh percaya diri, sesekali mengedipkan satu mata (wink).
+*   **Combat/Serang:** Alis mengerut tajam, gigi taring kecil mengintip, mulut sedikit terbuka siap meniup elemen.
+
+### 4. Sistem Animasi "True Flight" (Realistis & Dinamis)
+*   **Kepakan Sayap:** Frekuensi 2.5Hz (cepat-lembut), amplitudo penuh (dari atas ke bawah maksimal) untuk memberi ilusi berat badan ringan.
+*   **Badan Naik-Turun (Hovering):** Amplitudo 1.2 stud vertikal, frekuensi 1Hz (gerakan mengapung natural seperti bernapas).
+*   **Miring Belok (Banking):** Badan naga otomatis miring (roll) 15–25 derajat ke kiri/kanan saat player berbelok tajam.
+*   **Ekor:** Bergerak *delay* gelombang sinus (sinusoidal wave) mengikuti arah gerak tubuh.
+*   **Serangan & Napas:** Meluncur ke depan (dash 2 meter) -> berhenti mendadak -> kepala mendongak -> menyemburkan partikel napas elemen (api/es/air, dll) selama 0.8 detik.
+
+### 5. Formasi & Skala (Anti-Menumpuk di Layar HP)
+*   **Posisi Formasi (V-Formation di Kanan-Belakang Player):**
+    *   Naga 1 & 2 (Slot utama): Di bahu kanan-kiri agak ke belakang.
+    *   Naga 3, 4, 5, 6 (Slot cadangan): Membentuk ekor V melebar ke belakang (jarak aman 3-4 stud dari player).
+*   **Skala (Ukuran):** Dikecilkan 40% dari ukuran v0.0.22. Dijamin layar HP pemain bersih, tidak terhalang, dan tidak ada lagi naga yang menumpuk di depan kamera.
+
+### 6. Koreksi Arah Hadap (Facing Direction)
+*   **Aturan Mutlak:** 100% menghadap ke arah pandangan player (Camera-Forward Aligned). Tidak ada lagi naga yang membelakangi player! Kepala selalu sedikit mendongak menatap punggung atau sisi samping player dengan setia.
+
+***
+
+### PERINTAH EKSEKUSI UNTUK MUSE:
+1. **[MUSE-01]** Hapus seluruh *asset mesh* dan *script rig* naga versi 0.0.22 dari Workspace & ServerStorage.
+2. **[MUSE-02]** Generate ulang *base mesh* chibi dengan proporsi kepala 45% dan skala dikurangi 40% sesuai spesifikasi poin 1 dan 5.
+3. **[MUSE-03]** Terapkan sistem *True Flight Physics* (Hover, Banking, Wing Flap) ke dalam *Animation Controller* di semua 6 varian Map.
+4. **[MUSE-04]** Kunci *LookAt constraint* naga agar wajib menghadap arah kamera/player (Fix arah hadap belakang).
+5. **[MUSE-05]** Susun ulang *script* formasi V di belakang player dan uji coba langsung di *viewports* simulasi layar HP (Mobile UI Test).
+6. **[MUSE-06]** Laporkan kembali ke meja saya jika Patch 0.0.23 siap di-push ke server uji coba dalam 2 jam ke depan.
+
+*Laksanakan sekarang, Muse!*
