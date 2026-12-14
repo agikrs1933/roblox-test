@@ -65,7 +65,7 @@ missionLabel.TextWrapped = true
 reveal.ZIndex = 20
 local versionLabel = topBar:FindFirstChild("VersionLabel")
 if versionLabel then
-	versionLabel.Text = "v0.0.17"
+	versionLabel.Text = "v0.0.18"
 end
 
 local function refresh()

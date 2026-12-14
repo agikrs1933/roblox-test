@@ -664,7 +664,7 @@ local function buildDragonModel(dragon)
 			billboard.Size = UDim2.new(2.3, 0, 0.66, 0)
 			billboard.StudsOffset = Vector3.new(0, 2.6, 0)
 			billboard.AlwaysOnTop = true
-			billboard.MaxDistance = 60
+			billboard.MaxDistance = 42
 			billboard.Parent = body
 			local label = Instance.new("TextLabel")
 			label.Size = UDim2.new(1, 0, 1, 0)
@@ -1007,7 +1007,7 @@ local function buildDragonModel(dragon)
 	billboard.Size = UDim2.new(2.3, 0, 0.66, 0)
 	billboard.StudsOffset = Vector3.new(0, 2.35, 0)
 	billboard.AlwaysOnTop = true
-	billboard.MaxDistance = 60
+	billboard.MaxDistance = 42
 	billboard.Parent = body
 
 	local label = Instance.new("TextLabel")
@@ -1151,7 +1151,7 @@ local function rebuildFollowers(player)
 					ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 220, 255)),
 					ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 230, 120)),
 				})
-				trail.Rate = 8
+				trail.Rate = 4
 				trail.Lifetime = NumberRange.new(0.5, 0.9)
 				trail.Speed = NumberRange.new(0.5, 1.5)
 				trail.Size = NumberSequence.new(0.55)
@@ -1209,8 +1209,8 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					else
 						local offset = FOLLOW_OFFSETS[index]
 							or Vector3.new(0, 2.5, 4 + index)
-						local ownBob = math.sin(now * 3.2 + index * 1.4)
-							* 0.32
+						local ownBob = math.sin(now * 4.2 + index * 1.4)
+							* 0.42
 						local targetPosition = (root.CFrame * CFrame.new(
 							offset.X, offset.Y + ownBob, offset.Z)).Position
 						target = CFrame.lookAt(targetPosition,
@@ -1218,10 +1218,10 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					end
 					-- Miring hidup: roll bergoyang + menunduk saat pingsan.
 					local fainted = model:GetAttribute("Fainted") == true
-					local roll = math.sin(now * 2.1 + index * 1.7) * 0.09
+					local roll = math.sin(now * 3.4 + index * 1.7) * 0.16
 						+ strike * 0.55 * (index % 2 == 0 and 1 or -1)
 					local pitch = fainted and 0.85
-						or math.sin(now * 2.6 + index) * 0.05 + strike * 0.65
+						or math.sin(now * 3.8 + index) * 0.10 + strike * 0.65
 					target = target * CFrame.Angles(pitch, 0, roll)
 					-- Regen HP pelan di luar pertarungan.
 					local hp = model:GetAttribute("HP") or 0
@@ -1232,8 +1232,25 @@ RunService.Heartbeat:Connect(function(deltaTime)
 							hp + maxHp * 0.02 * deltaTime))
 						updateDragonHpBar(model)
 					end
-					local alpha = math.min(1, deltaTime * (attacking and 15 or 6))
+					local alpha = 1 - math.exp(-deltaTime
+						* (attacking and 14 or 7))
 					model:PivotTo(model:GetPivot():Lerp(target, alpha))
+					-- Squash-stretch hidup: badan memampat-memanjang
+					-- mengikuti bob/dive, tidak kaku seperti patung.
+					local bodyPart = model.PrimaryPart
+					if bodyPart then
+						local base = bodyPart:GetAttribute("BaseSize")
+						if not base then
+							base = bodyPart.Size
+							bodyPart:SetAttribute("BaseSize", base)
+						end
+						local squash = 1 + math.sin(now * 4.2
+							+ index * 1.4) * 0.05 - strike * 0.10
+						bodyPart.Size = Vector3.new(
+							base.X * (2 - squash) ^ 0.5,
+							base.Y * squash,
+							base.Z * (2 - squash) ^ 0.5)
+					end
 					-- Kepakan sayap: putar sayap mengelilingi badan.
 					local flap = math.sin(os.clock() * (attacking and 16 or 10)
 						+ index * 1.3) * 0.55
@@ -1913,8 +1930,8 @@ local function hatchEgg(player, mapId, isGold, quiet)
 				end
 				task.wait(0.075)
 			end
-			particleBurst(eggPos, rarity.Color, 55, 13)
-			particleBurst(eggPos, Color3.fromRGB(255, 240, 190), 25, 9)
+			particleBurst(eggPos, rarity.Color, 28, 13)
+			particleBurst(eggPos, Color3.fromRGB(255, 240, 190), 12, 9)
 			playSoundAt(eggPos, "hatch", 0.8)
 			egg:Destroy()
 		end
@@ -2980,13 +2997,13 @@ task.spawn(function()
 					* CFrame.Angles(0, facing, 0)
 				syncBreakableModel(minion, facing,
 					frame.Pitch, frame.Roll)
-				task.wait(0.09)
+				task.wait(0.06)
 			end
 		end)
 	end
 
 	while true do
-		local dt = task.wait(0.2)
+		local dt = task.wait(0.1)
 		-- Hanya map yang ada pemainnya di area farming yang di-update.
 		local activeMaps = {}
 		for _, player in ipairs(Players:GetPlayers()) do
@@ -3065,7 +3082,7 @@ task.spawn(function()
 							+ Vector3.new(0, hop - (pos.Y - home.Y), 0))
 							* CFrame.Angles(0, facing, 0)
 						syncBreakableModel(minion, facing, 0,
-							math.sin(os.clock() * 6 + home.Z) * 0.08)
+							math.sin(os.clock() * 9 + home.Z) * 0.14)
 					elseif math.abs(pos.Y - home.Y) > 0.05 then
 						minion.CFrame = CFrame.new(pos.X, home.Y, pos.Z)
 							* CFrame.Angles(0, facing, 0)
