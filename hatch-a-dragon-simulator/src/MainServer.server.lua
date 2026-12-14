@@ -706,6 +706,270 @@ local function buildDragonModel(dragon)
 				Color3.fromRGB(255, 255, 255),
 				CFrame.Angles(math.rad(180), 0, 0))
 		end
+		-- 0.0.21: desain 10 per map. Template mesh per map saja membuat
+		-- semua naga terlihat sama (keluhan pemilik), jadi tiap rarity
+		-- dibedakan jelas: tint warna badan, cincin rarity di bawah,
+		-- ciri khas map di kepala, dan ornamen bertingkat. Semua
+		-- overlay part kecil ter-clone (maks ~24 part/naga), bukan
+		-- 60 mesh berat, agar tetap ringan di HP.
+		local mapId = dragon.MapId or 1
+		local rank = ({ Basic = 1, Uncommon = 2, Rare = 3, Epic = 4,
+			Legendary = 5, Mythical = 6, Secret = 7, God = 8 })[rarity.Name] or 1
+		local accent = rarity.Color
+		local wing = rarity.WingColor
+		local gold = Color3.fromRGB(255, 220, 90)
+		-- Tint badan per rarity (mengalikan vertex color mesh) agar
+		-- beda langsung terlihat dari jauh; Basic warna asli map.
+		local tints = {
+			Basic = Color3.fromRGB(255, 255, 255),
+			Uncommon = Color3.fromRGB(205, 255, 205),
+			Rare = Color3.fromRGB(165, 205, 255),
+			Epic = Color3.fromRGB(225, 175, 255),
+			Legendary = Color3.fromRGB(255, 212, 145),
+			Mythical = Color3.fromRGB(185, 155, 255),
+			Secret = Color3.fromRGB(255, 175, 240),
+			God = Color3.fromRGB(255, 232, 170),
+		}
+		if body then
+			body.Color = tints[rarity.Name] or tints.Basic
+		end
+		local function orn(name, shape, size, pos, color, material, rot, transp)
+			local piece = Instance.new("Part")
+			piece.Name = name
+			piece.Shape = shape
+			piece.Size = size * scale
+			piece.Color = color
+			piece.Material = material or Enum.Material.SmoothPlastic
+			piece.Anchored = true
+			piece.CanCollide = false
+			piece.CanQuery = false
+			piece.CanTouch = false
+			piece.Transparency = transp or 0
+			piece.CFrame = CFrame.new(pos * scale) * (rot or CFrame.new())
+			piece.Parent = model
+			return piece
+		end
+		-- Cincin rarity di bawah naga: warna rarity, makin menyala
+		-- dan besar seiring rank.
+		orn("RarityRing", Enum.PartType.Cylinder,
+			Vector3.new(0.14, 3 + rank * 0.22, 3 + rank * 0.22),
+			Vector3.new(0, -1.62, 0), accent,
+			rank >= 4 and Enum.Material.Neon or nil,
+			CFrame.Angles(0, 0, math.rad(90)), 0.3)
+		-- Ciri khas tiap map di kepala (wajah mesh ke +Z lokal).
+		local traitScale = 0.85 + rank * 0.07
+		if mapId == 1 then
+			-- Daun/bunga: tunas + bunga pink
+			orn("LeafSprout", Enum.PartType.Ball,
+				Vector3.new(0.85, 0.3, 0.55) * traitScale,
+				Vector3.new(0.35, 1.78, 0.45),
+				Color3.fromRGB(95, 220, 120), nil,
+				CFrame.Angles(0, 0, math.rad(24)))
+			for i = 0, 4 do
+				local ang = i / 5 * math.pi * 2
+				orn("FlowerPetal" .. i, Enum.PartType.Ball,
+					Vector3.new(0.34, 0.18, 0.34) * traitScale,
+					Vector3.new(-0.62 + math.cos(ang) * 0.28, 1.5,
+						0.72 + math.sin(ang) * 0.28),
+					Color3.fromRGB(255, 150, 205))
+			end
+			orn("FlowerCore", Enum.PartType.Ball,
+				Vector3.new(0.3, 0.22, 0.3) * traitScale,
+				Vector3.new(-0.62, 1.56, 0.72),
+				Color3.fromRGB(255, 220, 90), Enum.Material.Neon)
+		elseif mapId == 2 then
+			-- Salju/kristal es: kristal menyala + topi salju
+			orn("SnowCap", Enum.PartType.Ball,
+				Vector3.new(1.8, 0.6, 1.7) * traitScale,
+				Vector3.new(0, 1.42, 0.1),
+				Color3.fromRGB(245, 252, 255))
+			for i, dx in ipairs({ -0.55, 0, 0.55 }) do
+				orn("IceCrystal" .. i, Enum.PartType.Wedge,
+					Vector3.new(0.38, 1.2 - math.abs(dx) * 0.6, 0.38)
+						* traitScale,
+					Vector3.new(dx, 2.05 - math.abs(dx) * 0.3, 0.3),
+					Color3.fromRGB(165, 232, 255), Enum.Material.Neon,
+					CFrame.Angles(math.rad(10), 0, math.rad(-16 * dx * 2)))
+			end
+		elseif mapId == 3 then
+			-- Api/lava: jambul api
+			for i, dx in ipairs({ -0.42, 0, 0.42 }) do
+				orn("Flame" .. i, Enum.PartType.Wedge,
+					Vector3.new(0.46, 1.3 - math.abs(dx), 0.46) * traitScale,
+					Vector3.new(dx, 1.95 - math.abs(dx) * 0.4, 0.25),
+					i == 2 and Color3.fromRGB(255, 205, 80)
+						or Color3.fromRGB(255, 120, 55),
+					Enum.Material.Neon,
+					CFrame.Angles(math.rad(12), 0, math.rad(-18 * dx * 2)))
+			end
+		elseif mapId == 4 then
+			-- Laut/gelombang: sirip gelombang + gelembung
+			for i, dx in ipairs({ -0.55, 0, 0.55 }) do
+				orn("WaveFin" .. i, Enum.PartType.Ball,
+					Vector3.new(0.58, 0.95 - math.abs(dx) * 0.5, 0.22)
+						* traitScale,
+					Vector3.new(dx, 1.75 - math.abs(dx) * 0.35, 0.3),
+					Color3.fromRGB(90, 205, 255), Enum.Material.Neon)
+			end
+			for i, pos in ipairs({ { -1.3, 1 }, { 1.35, 1.35 } }) do
+				orn("Bubble" .. i, Enum.PartType.Ball,
+					Vector3.new(0.44, 0.44, 0.44) * traitScale,
+					Vector3.new(pos[1], pos[2], 0.6),
+					Color3.fromRGB(200, 240, 255), Enum.Material.Neon,
+					nil, 0.45)
+			end
+		elseif mapId == 5 then
+			-- Langit: kerah awan + halo kecil
+			for i = 0, 6 do
+				local ang = i / 7 * math.pi * 2
+				orn("CloudCollar" .. i, Enum.PartType.Ball,
+					Vector3.new(0.74, 0.52, 0.74) * traitScale,
+					Vector3.new(math.cos(ang) * 1.08, -1.05,
+						math.sin(ang) * 0.95),
+					Color3.fromRGB(255, 255, 255))
+			end
+			orn("SkyHalo", Enum.PartType.Cylinder,
+				Vector3.new(0.13, 1.4, 1.4) * traitScale,
+				Vector3.new(0, 2.5, 0.25),
+				Color3.fromRGB(255, 220, 110), Enum.Material.Neon,
+				CFrame.Angles(0, 0, math.rad(90)), 0.15)
+		else
+			-- Galaksi: bintang melayang + bintik nebula
+			for i, pos in ipairs({ { -1.25, 1.6 }, { 1.3, 1.9 },
+				{ 0, 2.45 } }) do
+				orn("GalaxyStar" .. i, Enum.PartType.Ball,
+					Vector3.new(0.34, 0.34, 0.18) * traitScale,
+					Vector3.new(pos[1], pos[2], 0.55),
+					Color3.fromRGB(255, 240, 170), Enum.Material.Neon)
+				orn("GalaxyStarArm" .. i, Enum.PartType.Block,
+					Vector3.new(0.7, 0.14, 0.1) * traitScale,
+					Vector3.new(pos[1], pos[2], 0.55),
+					Color3.fromRGB(255, 240, 170), Enum.Material.Neon)
+			end
+		end
+		-- Ornamen bertingkat per rarity (kumulatif, God terpisah).
+		if rank >= 2 then
+			-- Uncommon+: kerah aksen warna rarity + permata pipi
+			orn("AccentCollar", Enum.PartType.Cylinder,
+				Vector3.new(0.34, 2.55, 2.55), Vector3.new(0, -0.62, 0.1),
+				accent, Enum.Material.Neon,
+				CFrame.Angles(0, 0, math.rad(90)), 0.1)
+			for _, side in ipairs({ -1, 1 }) do
+				orn("CheekGem", Enum.PartType.Ball,
+					Vector3.new(0.3, 0.3, 0.18),
+					Vector3.new(0.98 * side, -0.15, 1.02),
+					wing, Enum.Material.Neon)
+			end
+		end
+		if rank >= 3 then
+			-- Rare+: tanduk dan duri punggung lebih besar
+			for _, side in ipairs({ -1, 1 }) do
+				orn("BigHorn", Enum.PartType.Wedge,
+					Vector3.new(0.52, 1.65, 0.52),
+					Vector3.new(1 * side, 1.72, -0.05), wing, nil,
+					CFrame.Angles(math.rad(-14), 0, math.rad(-26 * side)))
+			end
+			for i, z in ipairs({ -0.45, -0.85, -1.2 }) do
+				orn("BackSpike" .. i, Enum.PartType.Wedge,
+					Vector3.new(0.48, 1.05 - i * 0.15, 0.48),
+					Vector3.new(0, 1.3 - i * 0.18, z), wing, nil,
+					CFrame.Angles(math.rad(-24), 0, 0))
+			end
+		end
+		if rank >= 4 and rarity.Name ~= "God" then
+			-- Epic+: permata dahi bercahaya + percikan
+			local gem = orn("ForeheadGem", Enum.PartType.Ball,
+				Vector3.new(0.52, 0.52, 0.3), Vector3.new(0, 1.28, 1.12),
+				wing, Enum.Material.Neon)
+			local sparkles = Instance.new("ParticleEmitter")
+			sparkles.Rate = 3
+			sparkles.Lifetime = NumberRange.new(0.5, 1)
+			sparkles.Speed = NumberRange.new(0.6, 1.4)
+			sparkles.Color = ColorSequence.new(accent)
+			sparkles.LightEmission = 1
+			sparkles.Parent = gem
+		end
+		if rank >= 5 and rarity.Name ~= "God" then
+			-- Legendary+: mahkota emas
+			for i = 0, 4 do
+				local ang = i / 5 * math.pi * 2
+				orn("GoldCrown" .. i, Enum.PartType.Wedge,
+					Vector3.new(0.34, 0.92, 0.34),
+					Vector3.new(math.cos(ang) * 0.62, 2.12,
+						0.2 + math.sin(ang) * 0.62),
+					gold, Enum.Material.Neon)
+			end
+		end
+		if rank >= 6 and rarity.Name ~= "God" then
+			-- Mythical+: halo melayang
+			orn("MythicHalo", Enum.PartType.Cylinder,
+				Vector3.new(0.15, 2, 2), Vector3.new(0, 2.95, 0.2),
+				Color3.fromRGB(255, 235, 150), Enum.Material.Neon,
+				CFrame.Angles(0, 0, math.rad(90)), 0.2)
+		end
+		if rank == 7 then
+			-- Secret: bintang melayang mengelilingi + aura
+			orn("SecretAura", Enum.PartType.Ball,
+				Vector3.new(5, 5, 5), Vector3.new(0, 0.2, 0),
+				accent, Enum.Material.Neon, nil, 0.82)
+			for i = 0, 5 do
+				local ang = i / 6 * math.pi * 2
+				orn("OrbitStar" .. i, Enum.PartType.Ball,
+					Vector3.new(0.36, 0.36, 0.36),
+					Vector3.new(math.cos(ang) * 2.35,
+						0.95 + math.sin(ang * 2) * 0.55,
+						math.sin(ang) * 2.35),
+					Color3.fromRGB(255, 240, 170), Enum.Material.Neon)
+			end
+		end
+		if rarity.Name == "God" then
+			-- God Tier (terkunci, desain siap): Normal aura lembut +
+			-- mahkota kecil warna map; Limited aura berputar (cincin
+			-- miring) + mahkota emas + sayap berlapis; Exclusive aura
+			-- kosmik + mahkota bintang + sayap galaxy.
+			local variant = dragon.GodVariant or "Normal"
+			local mapColor = MAP_BODY_COLORS[mapId] or accent
+			local auraColor = variant == "Exclusive"
+				and Color3.fromRGB(190, 140, 255)
+				or variant == "Limited" and gold or mapColor
+			orn("GodAura", Enum.PartType.Ball,
+				Vector3.new(5.2, 5.2, 5.2), Vector3.new(0, 0.2, 0),
+				auraColor, Enum.Material.Neon, nil,
+				variant == "Exclusive" and 0.7 or 0.84)
+			if variant ~= "Normal" then
+				orn("GodSwirlRing", Enum.PartType.Cylinder,
+					Vector3.new(0.14, 4.6, 4.6), Vector3.new(0, 0.1, 0),
+					auraColor, Enum.Material.Neon,
+					CFrame.Angles(math.rad(24), 0, math.rad(90)), 0.35)
+				for _, side in ipairs({ -1, 1 }) do
+					orn("GodLayerWing", Enum.PartType.Wedge,
+						Vector3.new(3.4, 2.3, 0.16),
+						Vector3.new(2.6 * side, 0.85, -0.55),
+						variant == "Exclusive"
+							and Color3.fromRGB(150, 110, 255) or gold,
+						Enum.Material.Neon,
+						CFrame.Angles(0, math.rad(-18 * side),
+							math.rad(-30 * side)), 0.25)
+				end
+			end
+			local crownColor = variant == "Normal" and mapColor or gold
+			for i = 0, 4 do
+				local ang = i / 5 * math.pi * 2
+				local cx = math.cos(ang) * 0.62
+				local cz = 0.2 + math.sin(ang) * 0.62
+				if variant == "Exclusive" then
+					orn("GodStarCrown" .. i, Enum.PartType.Ball,
+						Vector3.new(0.42, 0.42, 0.42),
+						Vector3.new(cx, 2.3, cz),
+						Color3.fromRGB(255, 240, 170), Enum.Material.Neon)
+				else
+					orn("GodCrown" .. i, Enum.PartType.Wedge,
+						Vector3.new(0.32, 0.85, 0.32),
+						Vector3.new(cx, 2.18, cz),
+						crownColor, Enum.Material.Neon)
+				end
+			end
+		end
 		if body then
 			local billboard = Instance.new("BillboardGui")
 			billboard.Name = "DragonTag"
@@ -718,7 +982,7 @@ local function buildDragonModel(dragon)
 			label.Size = UDim2.new(1, 0, 1, 0)
 			label.BackgroundTransparency = 1
 			label.Text = dragon.Name .. "\n" .. rarity.Name
-			label.TextColor3 = Color3.fromRGB(255, 255, 255)
+			label.TextColor3 = tints[rarity.Name] or Color3.fromRGB(255, 255, 255)
 			label.TextStrokeTransparency = 0.25
 			label.Font = Enum.Font.FredokaOne
 			label.TextScaled = true
