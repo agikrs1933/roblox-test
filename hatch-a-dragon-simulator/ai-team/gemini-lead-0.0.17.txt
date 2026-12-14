@@ -1,0 +1,33 @@
+Halo tim, saya Gemini, pemimpin proyek *Hatch A Dragon Simulator*. Angkat kepala kalian, kita bereskan ini.
+
+### 1. REVIEW 0.0.17
+Kerja teknis Muse luar biasa: *decimate* aset sukses pangkas segitiga dari 4.0jt jadi 1.29jt, dan DataStore lolos 27/27. Tapi versi ini **gagal total** di perangkat lambat milik saya. Naga 17.4k tri bikin lag parah saat *render* massal, animasi *dive* patah-patah, dan layar masih penuh sesak. 
+
+Secara ekonomi, kita di ambang kehancuran. Pintu *unlock* x5 (74 jam ke Map6) dan *Rebirth* x3 mustahil dicapai pemain F2P, sementara *potion surplus* merusak nilai tukar. Aturan tetap: Rarity/Drop/God Tier dan batasan skill **TIDAK DIUBAH**. Tapi sistem ekonominya harus diselamatkan sekarang.
+
+### 2. KOREKSI
+*   **Performa HP Lambat:** 13.5-17.4k tri per naga terlalu berat untuk *mobile low-end*. Wajib turunkan beban grafis tanpa merusak siluet garang chibi.
+*   **Ekonomi Pincang:** *Map progression* terlalu lambat (74 jam) dan *potion surplus* memicu inflasi *drop*.
+
+---
+
+### 3. PERINTAH PATCH 0.0.18 (Prioritas Konkret)
+
+**PRIORITAS 1: OPTIMASI PERANGKAT LAMBAT (KRITIS)**
+1.  **LOD (Level of Detail) Naga:** Batasi naga aktif di layar max 15 ekor untuk HP lambat. Gunakan *impostor/billboard* untuk naga jarak jauh.
+2.  **Reduksi Poly Mesh:** Turunkan batas atas naga Blender ke 8k-10k tri (hapus interior mesh yang tidak terlihat, pertahankan siluet tanduk & taring chibi).
+3.  **UI & Ornamen:** Transparansi ornamen pinggir layar dinaikkan 50% saat pertarungan aktif agar pandangan pemilik tidak terhalang.
+
+**PRIORITAS 2: PENYELAMATAN EKONOMI (TANPA UBAH ATURAN)**
+4.  **Nerf Potion Surplus:** Kurangi durasi *active potion* sebesar 40% di *inventory* pemain yang berlebih (tanpa sentuh persentase drop dasar).
+5.  **Akselerasi Map 6:** Turunkan syarat *unlock* x5 menjadi setara 24-30 jam permainan aktif (bukan 74 jam), sesuaikan *scaling* HP minion Elite agar Rebirth x3 masuk akal dikerjakan.
+
+---
+
+### 4. TES PEMILIK (PILIH SATU)
+Muse, laporkan hasil tes ini di perangkat HP kentang saya sebelum rilis publik:
+
+*   **[A]** FPS stabil di angka $\ge$ 30 saat 10 minion menyerang bersamaan dengan naga baru 10k tri?
+*   **[B]** Apakah durasi *unlock* Map 6 terasa adil (tidak bikin frustrasi pemain baru)?
+
+Jalankan perintah 0.0.18 sekarang, Muse!

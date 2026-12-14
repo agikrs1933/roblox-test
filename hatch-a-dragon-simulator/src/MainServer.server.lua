@@ -555,7 +555,7 @@ local function attachAllBreakableModels()
 				local elite = object.Name:find("Elite") ~= nil
 				attachBreakableModel(object,
 					elite and "minion_elite" or "minion",
-					elite and 7 or 5, false)
+					elite and 4 or 2.75, false)
 			end
 		end
 	end
@@ -575,9 +575,13 @@ local function attachEmbeddedMinionVisuals()
 			local visual = object:FindFirstChild("Visual")
 			if visual and visual:IsA("MeshPart") then
 				local elite = object.Name:find("Elite") ~= nil
+				-- 0.0.17: minion diperkecil ~45% (5->2.75 stud,
+				-- elite 7->4) agar tidak menutupi layar HP.
 				breakableModels[object] = {
 					Model = visual,
-					Height = elite and 7 or 5,
+					Height = elite and 4 or 2.75,
+					BaseHeight = elite and 4 or 2.75,
+					BaseSize = visual.Size,
 					Spin = false,
 				}
 				visual:SetAttribute("OriginalTransparency", 0)
@@ -597,7 +601,7 @@ end
 attachEmbeddedMinionVisuals()
 
 -- Sinkronkan visual breakable/minion ke posisi part-nya.
-local function syncBreakableModel(object, spinAngle)
+local function syncBreakableModel(object, spinAngle, pitch, roll)
 	local entry = breakableModels[object]
 	if not entry or not entry.Model.Parent then
 		return
@@ -607,7 +611,7 @@ local function syncBreakableModel(object, spinAngle)
 		local y = object.Position.Y
 			+ (entry.Height / 2 - object.Size.Y / 2)
 		model.CFrame = CFrame.new(object.Position.X, y, object.Position.Z)
-			* CFrame.Angles(0, spinAngle or 0, 0)
+			* CFrame.Angles(pitch or 0, spinAngle or 0, roll or 0)
 		local ring = object:FindFirstChild("RarityRing")
 		if ring then
 			ring.CFrame = CFrame.new(object.Position.X, 0.35,
@@ -1184,18 +1188,22 @@ RunService.Heartbeat:Connect(function(deltaTime)
 			for index, model in ipairs(models) do
 				if model.Parent then
 					local target
+					-- 0.0.17 animasi serangan jelas: tiap naga meluncur
+					-- masuk (dive) bergantian mengikuti siklus hit 0,55 dtk,
+					-- menunduk + miring saat memukul, lalu mundur lagi.
+					local strike = 0
 					if attacking then
-						-- Naga mengelilingi target dan menghadapnya,
-						-- bergoyang seperti menyerang.
 						local angle = (index - 1) * (math.pi * 2 / 6)
-							+ os.clock() * 2.2
+							+ os.clock() * 1.4
 						local center = attack.Object.Position
-						local lunge = 3.4
-							- math.max(0, math.sin(os.clock() * 7
-								+ index * 1.1)) * 1.25
+						local phase = math.sin((os.clock() % 600) * 11.42
+							+ index * 1.05)
+						strike = math.max(0, phase) ^ 3
+						local lunge = 4.1 - strike * 2.3
 						local pos = center + Vector3.new(
 							math.cos(angle) * lunge,
-							1.6 + math.sin(os.clock() * 9 + index) * 0.45,
+							2.1 - strike * 1.0
+								+ math.sin(os.clock() * 9 + index) * 0.22,
 							math.sin(angle) * lunge)
 						target = CFrame.lookAt(pos, center)
 					else
@@ -1211,8 +1219,9 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					-- Miring hidup: roll bergoyang + menunduk saat pingsan.
 					local fainted = model:GetAttribute("Fainted") == true
 					local roll = math.sin(now * 2.1 + index * 1.7) * 0.09
+						+ strike * 0.55 * (index % 2 == 0 and 1 or -1)
 					local pitch = fainted and 0.85
-						or math.sin(now * 2.6 + index) * 0.05
+						or math.sin(now * 2.6 + index) * 0.05 + strike * 0.65
 					target = target * CFrame.Angles(pitch, 0, roll)
 					-- Regen HP pelan di luar pertarungan.
 					local hp = model:GetAttribute("HP") or 0
@@ -1223,7 +1232,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 							hp + maxHp * 0.02 * deltaTime))
 						updateDragonHpBar(model)
 					end
-					local alpha = math.min(1, deltaTime * (attacking and 10 or 6))
+					local alpha = math.min(1, deltaTime * (attacking and 15 or 6))
 					model:PivotTo(model:GetPivot():Lerp(target, alpha))
 					-- Kepakan sayap: putar sayap mengelilingi badan.
 					local flap = math.sin(os.clock() * (attacking and 16 or 10)
@@ -2216,23 +2225,23 @@ local MINION_RARITIES = {
 		Color = Color3.fromRGB(190, 200, 215),
 		GoldMult = 1, GemChance = 0.01, GemsMin = 1, GemsMax = 1,
 		Potion = 0 },
-	{ Name = "Uncommon", Chance = 27, Scale = 1.8, Size = 1,
+	{ Name = "Uncommon", Chance = 27, Scale = 1.8, Size = 0.97,
 		Color = Color3.fromRGB(95, 230, 120),
 		GoldMult = 1.5, GemChance = 0.03, GemsMin = 1, GemsMax = 1,
 		Potion = 0 },
-	{ Name = "Rare", Chance = 12, Scale = 3.2, Size = 1.1,
+	{ Name = "Rare", Chance = 12, Scale = 3.2, Size = 1.02,
 		Color = Color3.fromRGB(80, 180, 255),
 		GoldMult = 3, GemChance = 0.15, GemsMin = 1, GemsMax = 1,
 		Potion = 0 },
-	{ Name = "Epic", Chance = 4.5, Scale = 6, Size = 1.22,
+	{ Name = "Epic", Chance = 4.5, Scale = 6, Size = 1.08,
 		Color = Color3.fromRGB(190, 110, 255),
 		GoldMult = 6, GemChance = 0.3, GemsMin = 2, GemsMax = 3,
 		Potion = 0.08 },
-	{ Name = "Legendary", Chance = 0.5, Scale = 12, Size = 1.38,
+	{ Name = "Legendary", Chance = 0.5, Scale = 12, Size = 1.15,
 		Color = Color3.fromRGB(255, 205, 60),
 		GoldMult = 15, GemChance = 0.5, GemsMin = 5, GemsMax = 8,
 		Potion = 0.35 },
-	{ Name = "Mythical", Chance = 0.1, Scale = 25, Size = 1.6,
+	{ Name = "Mythical", Chance = 0.1, Scale = 25, Size = 1.25,
 		Color = Color3.fromRGB(255, 90, 200),
 		GoldMult = 40, GemChance = 0.6, GemsMin = 15, GemsMax = 15,
 		Potion = 1 },
@@ -2342,7 +2351,8 @@ local function setupBreakable(object)
 	local rarityLabel = nil
 	local rarityRing = nil
 	if isMinion then
-		billboard.Size = UDim2.new(2.6, 0, 1.05, 0)
+		billboard.Size = UDim2.new(1.9, 0, 0.78, 0)
+		billboard.MaxDistance = 70
 		rarityLabel = Instance.new("TextLabel")
 		rarityLabel.Name = "RarityLabel"
 		rarityLabel.Size = UDim2.new(1, 0, 0, 16)
@@ -2411,7 +2421,7 @@ local function setupBreakable(object)
 			rarityLabel.TextColor3 = rarity.Color
 		end
 		if rarityRing then
-			local d = 5.2 * rarity.Size
+			local d = (elite and 4.0 or 3.0) * rarity.Size
 			rarityRing.Size = Vector3.new(0.35, d, d)
 			rarityRing.Color = rarity.Color
 			rarityRing.Transparency = rarity.Name == "Common"
@@ -2419,12 +2429,17 @@ local function setupBreakable(object)
 			rarityRing.CFrame = CFrame.new(object.Position.X, 0.35,
 				object.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
 		end
+		-- 0.0.17: skala visual MeshPart dari ukuran dasar builder.
 		local entry = breakableModels[object]
+		local visualHeight = (elite and 4 or 2.75) * rarity.Size
 		if entry and entry.Model.Parent then
-			pcall(function()
-				entry.Model:ScaleTo(entry.BaseScale * rarity.Size)
-			end)
+			entry.Height = visualHeight
+			if entry.BaseSize and entry.Model:IsA("BasePart") then
+				entry.Model.Size = entry.BaseSize * rarity.Size
+			end
 		end
+		billboard.StudsOffset = Vector3.new(0,
+			visualHeight - object.Size.Y / 2 + 0.55, 0)
 		label.Text = "HP " .. maxHealth .. "/" .. maxHealth
 		barFill.Size = UDim2.new(1, 0, 1, 0)
 		barFill.BackgroundColor3 = rarity.Color
@@ -2437,11 +2452,9 @@ local function setupBreakable(object)
 			for _, rarity in ipairs(MINION_RARITIES) do
 				if rarity.Name == name then
 					local entry = breakableModels[object]
-					if entry and entry.Model.Parent then
-						pcall(function()
-							entry.Model:ScaleTo(
-								entry.BaseScale * rarity.Size)
-						end)
+					if entry and entry.Model.Parent and entry.BaseSize then
+						entry.Height = entry.BaseHeight * rarity.Size
+						entry.Model.Size = entry.BaseSize * rarity.Size
 					end
 				end
 			end
@@ -2450,7 +2463,34 @@ local function setupBreakable(object)
 	local function hitEffect(damage)
 		particleBurst(object.Position
 			+ Vector3.new(0, object.Size.Y / 2, 0),
-			Color3.fromRGB(255, 225, 120), 9, 8)
+			Color3.fromRGB(255, 225, 120), 7, 8)
+		-- 0.0.17: kilatan sabetan naga saat pukulan mendarat
+		-- (1 part neon, 0,2 dtk, hemat partikel).
+		task.spawn(function()
+			local slash = Instance.new("Part")
+			slash.Name = "DragonSlash"
+			slash.Size = Vector3.new(2.6, 0.16, 0.65)
+			slash.Color = Color3.fromRGB(255, 245, 190)
+			slash.Material = Enum.Material.Neon
+			slash.Anchored = true
+			slash.CanCollide = false
+			slash.CanQuery = false
+			slash.CanTouch = false
+			slash.CFrame = CFrame.new(object.Position
+				+ Vector3.new(0, 1.3, 0))
+				* CFrame.Angles(0, math.random() * math.pi,
+					math.rad(math.random(-35, 35)))
+			slash.Parent = Workspace
+			for step = 1, 5 do
+				if not slash.Parent then
+					break
+				end
+				slash.Size += Vector3.new(0.55, 0, 0.22)
+				slash.Transparency = step / 5
+				task.wait(0.04)
+			end
+			slash:Destroy()
+		end)
 		playSoundAt(object.Position, "pop", 0.32)
 		-- Target berdenyut sesaat agar pukulan terasa.
 		object.Size = originalSize * 1.13
@@ -2695,7 +2735,10 @@ local function setupBreakable(object)
 			return -- sudah menyerang target ini
 		end
 		-- Naga menyerang terus sampai target hancur/menghilang.
-		local state = { Object = object, Until = math.huge }
+		-- 0.0.17: attackState satu-satunya penentu minion yang boleh
+		-- menyerang balik; ganti target = minion lama langsung tenang.
+		local state = { Object = object, Until = math.huge,
+			StartedAt = os.clock() }
 		attackState[player] = state
 		task.spawn(function()
 			task.wait(0.35)
@@ -2867,20 +2910,84 @@ task.spawn(function()
 	end
 end)
 
--- ===== AI Minion: mengejar pemain, menyerang naga/pemain =====
+-- ===== AI Minion 0.0.17: HANYA minion yang ditarget yang menyerang =====
+-- Playtest pemilik: semua minion menyerang sekaligus. Sekarang minion
+-- hanya mengejar/menyerang pemain yang sedang menargetnya (attackState
+-- pemain itu menunjuk minion ini). Minion lain berkeliaran pelan di
+-- sekitar titik spawn-nya dan tidak pernah menyerang. Ganti target /
+-- target mati / pemain keluar area = minion kembali tenang.
+-- Multiplayer: tiap pemain punya target sendiri; bila dua pemain
+-- menarget minion yang sama, minion melawan yang paling baru menarget.
 task.spawn(function()
 	local minionFolder = Workspace:WaitForChild("Minions")
 	local homes = {}
 	local cooldowns = {}
+	local wander = {} -- [minion] = {Goal = Vector3, NextAt = clock}
+	local animatingUntil = {} -- [minion] = clock animasi serangan selesai
 	for _, minion in ipairs(minionFolder:GetChildren()) do
 		if minion:IsA("BasePart") then
 			homes[minion] = minion.Position
 		end
 	end
+
+	-- Pemain yang sedang menarget minion ini (terbaru bila lebih dari 1).
+	local function targetingPlayer(minion, mapId)
+		local bestPlayer, bestRoot, bestAt = nil, nil, -1
+		for player, state in pairs(attackState) do
+			if state.Object == minion and player.Parent
+				and (state.StartedAt or 0) > bestAt then
+				local character = player.Character
+				local root = character
+					and character:FindFirstChild("HumanoidRootPart")
+				if root and isInFarmZone(root.Position, mapId)
+					and (root.Position - minion.Position).Magnitude <= 55 then
+					bestPlayer, bestRoot = player, root
+					bestAt = state.StartedAt or 0
+				end
+			end
+		end
+		return bestPlayer, bestRoot
+	end
+
+	-- Animasi serangan minion: mundur ancang-ancang, lunge + miring,
+	-- goyang, kilatan merah, lalu kembali. Hemat: tanpa partikel baru
+	-- selain burst kecil yang sudah ada.
+	local function animateMinionAttack(minion, home, facing, targetRoot, zone)
+		animatingUntil[minion] = os.clock() + 0.5
+		local startPos = minion.Position
+		local dir = targetRoot.Position - startPos
+		dir = Vector3.new(dir.X, 0, dir.Z)
+		dir = dir.Magnitude > 0.01 and dir.Unit or Vector3.new(0, 0, -1)
+		task.spawn(function()
+			local frames = {
+				{ Offset = -dir * 0.7, Y = 0.25, Pitch = -0.30, Roll = 0 },
+				{ Offset = dir * 1.5, Y = 0.75, Pitch = 0.55, Roll = 0.25 },
+				{ Offset = dir * 1.1, Y = 0.35, Pitch = 0.20, Roll = -0.30 },
+				{ Offset = dir * 0.4, Y = 0.10, Pitch = 0.05, Roll = 0.15 },
+				{ Offset = Vector3.zero, Y = 0, Pitch = 0, Roll = 0 },
+			}
+			for _, frame in ipairs(frames) do
+				if not minion.Parent
+					or minion:GetAttribute("Alive") ~= true then
+					break
+				end
+				local pos = startPos + frame.Offset
+				pos = Vector3.new(
+					math.clamp(pos.X, zone.X1 + 2, zone.X2 - 2),
+					home.Y + frame.Y,
+					math.clamp(pos.Z, zone.Z1 + 2, zone.Z2 - 2))
+				minion.CFrame = CFrame.new(pos)
+					* CFrame.Angles(0, facing, 0)
+				syncBreakableModel(minion, facing,
+					frame.Pitch, frame.Roll)
+				task.wait(0.09)
+			end
+		end)
+	end
+
 	while true do
 		local dt = task.wait(0.2)
-		-- 0.0.13: hanya map yang ada pemainnya di area farming
-		-- yang di-update (hemat CPU + jaringan/kuota).
+		-- Hanya map yang ada pemainnya di area farming yang di-update.
 		local activeMaps = {}
 		for _, player in ipairs(Players:GetPlayers()) do
 			local character = player.Character
@@ -2901,84 +3008,82 @@ task.spawn(function()
 				local elite = minion.Name:find("Elite") ~= nil
 				local mapId = objectNumber(minion, "MapId", 1)
 				local zone = FARM_ZONES[mapId]
-				-- Pemain terdekat dalam radius kejar dari rumah minion.
-				local targetPlayer, targetRoot, bestDist = nil, nil, 52
-				for _, player in ipairs(Players:GetPlayers()) do
-					local character = player.Character
-					local root = character
-						and character:FindFirstChild("HumanoidRootPart")
-					-- Minion hanya melawan pemain yang masuk area
-					-- farming map-nya; di plaza pemain tidak diincar.
-					if root and isInFarmZone(root.Position, mapId) then
-						local dist = (root.Position - home).Magnitude
-						if dist < bestDist then
-							bestDist = dist
-							targetPlayer, targetRoot = player, root
-						end
-					end
-				end
 				local pos = minion.Position
-				local goal = home
+				-- Inti 0.0.17: target hanya dari attackState.
+				local targetPlayer, targetRoot =
+					targetingPlayer(minion, mapId)
+				local goal, speed, facing
 				if targetRoot then
-					local flat = Vector3.new(targetRoot.Position.X, pos.Y,
-						targetRoot.Position.Z)
-					if (flat - pos).Magnitude > 6.5 then
-						goal = flat
-					else
-						goal = pos
-					end
-				end
-				local toGoal = goal - pos
-				toGoal = Vector3.new(toGoal.X, 0, toGoal.Z)
-				local facing = 0
-				if targetRoot then
+					local flat = Vector3.new(targetRoot.Position.X,
+						pos.Y, targetRoot.Position.Z)
+					goal = (flat - pos).Magnitude > 4.2 and flat or pos
+					speed = elite and 6 or 7.5
 					local look = targetRoot.Position - pos
 					facing = math.atan2(-look.X, -look.Z)
+				else
+					-- Tenang: berkeliaran pelan radius 4 stud dari
+					-- titik spawn, berhenti-berjalan bergantian.
+					local w = wander[minion]
+					if not w or os.clock() >= w.NextAt then
+						local ang = math.random() * math.pi * 2
+						local rad = math.random() * 4
+						w = {
+							Goal = Vector3.new(
+								math.clamp(home.X + math.cos(ang) * rad,
+									zone.X1 + 3, zone.X2 - 3),
+								home.Y,
+								math.clamp(home.Z + math.sin(ang) * rad,
+									zone.Z1 + 3, zone.Z2 - 3)),
+							NextAt = os.clock() + 3 + math.random() * 3,
+						}
+						wander[minion] = w
+					end
+					goal = w.Goal
+					speed = 1.3
+					local look = goal - pos
+					facing = look.Magnitude > 0.4
+						and math.atan2(-look.X, -look.Z) or 0
 				end
-				if toGoal.Magnitude > 0.4 then
-					local speed = elite and 6 or 7.5
-					local step = toGoal.Unit
-						* math.min(toGoal.Magnitude, speed * dt)
-					-- Pagar farming: minion terkurung di dalam kotak.
-					local nextPos = pos + step
-					nextPos = Vector3.new(
-						math.clamp(nextPos.X, zone.X1 + 3, zone.X2 - 3),
-						nextPos.Y,
-						math.clamp(nextPos.Z, zone.Z1 + 3, zone.Z2 - 3))
-					step = nextPos - pos
-					local hop = math.abs(math.sin(os.clock() * 7
-						+ home.X)) * 0.55
-					minion.CFrame = CFrame.new(pos + step
-						+ Vector3.new(0, hop - (pos.Y - home.Y), 0))
-						* CFrame.Angles(0, facing, 0)
-					syncBreakableModel(minion, facing)
-				elseif (pos - home).Magnitude > 0.05 or targetRoot then
-					-- Diam di rumah: tidak menulis CFrame tiap tick.
-					minion.CFrame = CFrame.new(pos.X, home.Y, pos.Z)
-						* CFrame.Angles(0, facing, 0)
-					syncBreakableModel(minion, facing)
+				local animating = os.clock()
+					< (animatingUntil[minion] or 0)
+				if not animating then
+					local toGoal = goal - pos
+					toGoal = Vector3.new(toGoal.X, 0, toGoal.Z)
+					if toGoal.Magnitude > 0.4 then
+						local step = toGoal.Unit
+							* math.min(toGoal.Magnitude, speed * dt)
+						local nextPos = pos + step
+						nextPos = Vector3.new(
+							math.clamp(nextPos.X, zone.X1 + 3, zone.X2 - 3),
+							nextPos.Y,
+							math.clamp(nextPos.Z, zone.Z1 + 3, zone.Z2 - 3))
+						step = nextPos - pos
+						local hop = math.abs(math.sin(os.clock()
+							* (targetRoot and 8 or 4) + home.X))
+							* (targetRoot and 0.45 or 0.15)
+						minion.CFrame = CFrame.new(pos + step
+							+ Vector3.new(0, hop - (pos.Y - home.Y), 0))
+							* CFrame.Angles(0, facing, 0)
+						syncBreakableModel(minion, facing, 0,
+							math.sin(os.clock() * 6 + home.Z) * 0.08)
+					elseif math.abs(pos.Y - home.Y) > 0.05 then
+						minion.CFrame = CFrame.new(pos.X, home.Y, pos.Z)
+							* CFrame.Angles(0, facing, 0)
+						syncBreakableModel(minion, facing)
+					end
 				end
-				-- Serang berkala bila pemain cukup dekat.
-				if targetPlayer and targetRoot
-					and isInFarmZone(targetRoot.Position, mapId)
-					and (targetRoot.Position - minion.Position).Magnitude < 9
+				-- Serang balik HANYA pemain yang menarget minion ini.
+				if targetPlayer and targetRoot and not animating
+					and (targetRoot.Position - minion.Position).Magnitude < 6.5
 					and os.clock() >= (cooldowns[minion] or 0) then
 					cooldowns[minion] = os.clock() + 1.4
 					local amount = minion:GetAttribute("CurrentDamage")
 						or 6
-					-- Lunge + efek.
-					local lungePos = minion.Position
-						+ (targetRoot.Position - minion.Position).Unit * 1.6
-					lungePos = Vector3.new(
-						math.clamp(lungePos.X, zone.X1 + 2, zone.X2 - 2),
-						lungePos.Y,
-						math.clamp(lungePos.Z, zone.Z1 + 2, zone.Z2 - 2))
-					minion.CFrame = CFrame.new(lungePos.X, home.Y + 0.7,
-						lungePos.Z) * CFrame.Angles(0.35, facing, 0)
-					syncBreakableModel(minion, facing)
+					animateMinionAttack(minion, home, facing,
+						targetRoot, zone)
 					particleBurst(minion.Position
-						+ Vector3.new(0, 2, 0),
-						Color3.fromRGB(255, 130, 130), 8, 7)
+						+ Vector3.new(0, 1.4, 0),
+						Color3.fromRGB(255, 130, 130), 6, 6)
 					playSoundAt(minion.Position, "pop", 0.3)
 					if not damageFollowerDragon(targetPlayer, amount) then
 						local humanoid = targetPlayer.Character

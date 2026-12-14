@@ -170,12 +170,15 @@ MESH_BOUNDS = {
     "cloud": (7.5, 6.31, 3.95),
     "minion": (5.34, 4.84, 3.29),
     "minion_elite": (5.34, 5.39, 3.29),
-    "dragon": (4.92, 4.11, 3.02),
+    "dragon": (4.36, 4.33, 2.18),
+    "dragon1": (4.36, 4.33, 2.18), "dragon2": (4.36, 4.54, 2.18),
+    "dragon3": (4.36, 4.57, 2.18), "dragon4": (4.36, 4.33, 2.18),
+    "dragon5": (4.36, 4.33, 2.18), "dragon6": (4.36, 4.33, 2.18),
 }
 
 
 def mesh_part(name, key, x, z, height, rot_y=0, base_y=0, center_y=None):
-    bounds = MESH_BOUNDS["dragon" if key.startswith("dragon") else key]
+    bounds = MESH_BOUNDS.get(key, MESH_BOUNDS["dragon"])
     scale = height / bounds[1]
     size = tuple(round(b * scale, 3) for b in bounds)
     y = center_y if center_y is not None else base_y + height / 2
@@ -213,48 +216,50 @@ def place_mesh_props(ws):
         stands.append(("eggstand_pink", x, -38))
         stands.append(("eggstand_gold", x, -64))
     for i, (key, x, z) in enumerate(stands):
-        folder.add(mesh_part(f"Prop_{key}_{i}", key, x, z, 13.5))
+        folder.add(mesh_part(f"Prop_{key}_{i}", key, x, z, 9.5))
     gates = [(0, -80), (0, -266)] + [(0, cz - 66)
                                      for cz in (-400, -600, -800)]
     for i, (x, z) in enumerate(gates):
-        folder.add(mesh_part(f"Prop_gate_{i}", "gate", x, z, 24))
+        folder.add(mesh_part(f"Prop_gate_{i}", "gate", x, z, 17))
     for cz in (0, -200, -400, -600, -800, -1000):
-        folder.add(mesh_part(f"Prop_farmgate_{cz}", "gate", 0, cz - 26, 17))
-    folder.add(mesh_part("Prop_house_1", "house", 64, 30, 16, rot_y=90))
-    folder.add(mesh_part("Prop_house_home", "house", 318, -16, 14,
+        folder.add(mesh_part(f"Prop_farmgate_{cz}", "gate", 0, cz - 26, 12.5))
+    folder.add(mesh_part("Prop_house_1", "house", 68, 34, 12, rot_y=90))
+    folder.add(mesh_part("Prop_house_home", "house", 322, -16, 11,
                          rot_y=-90))
     trees = [(-76, 52), (76, -52), (-76, -52), (-76, 8), (76, 8),
              (204, 28), (316, 28), (204, -54), (316, -54)]
     for i, (x, z) in enumerate(trees):
-        folder.add(mesh_part(f"Prop_tree_{i}", "tree", x, z, 14,
+        folder.add(mesh_part(f"Prop_tree_{i}", "tree", x, z, 9.5,
                              rot_y=x * 3 % 360))
-    folder.add(mesh_part("Prop_tree_island1", "tree", -70, -20, 10,
+    folder.add(mesh_part("Prop_tree_island1", "tree", -70, -20, 7,
                          base_y=26))
-    folder.add(mesh_part("Prop_tree_island2", "tree", 72, 6, 10,
+    folder.add(mesh_part("Prop_tree_island2", "tree", 72, 6, 7,
                          rot_y=40, base_y=30))
     for i, (x, z) in enumerate([(202, -70), (318, -70), (198, 52),
                                 (322, 52)]):
-        folder.add(mesh_part(f"Prop_tree_home{i}", "tree", x, z, 13,
+        folder.add(mesh_part(f"Prop_tree_home{i}", "tree", x, z, 9,
                              rot_y=15 if x < 260 else -15))
-    themes = [("pine", -200, 16), ("lavarock", -400, 12),
-              ("coral", -600, 12), ("cloud", -800, 11),
-              ("galaxy_crystal", -1000, 14)]
+    themes = [("pine", -200, 11), ("lavarock", -400, 8.5),
+              ("coral", -600, 8.5), ("cloud", -800, 8),
+              ("galaxy_crystal", -1000, 9.5)]
     for key, cz, height in themes:
         for i, (dx, dz) in enumerate([(-76, 44), (76, 44), (-76, -44),
                                       (76, -44), (-76, 0), (76, 0)]):
             folder.add(mesh_part(f"Prop_{key}_{i}", key, dx, cz + dz,
                                  height, rot_y=dx + dz))
-    folder.add(mesh_part("Prop_crystal_l", "crystal_ice", -34, -148, 12,
+    folder.add(mesh_part("Prop_crystal_l", "crystal_ice", -46, -148, 8,
                          rot_y=20))
-    folder.add(mesh_part("Prop_crystal_r", "crystal_ice", 34, -148, 12,
+    folder.add(mesh_part("Prop_crystal_r", "crystal_ice", 46, -148, 8,
                          rot_y=-20))
     plaza = [("tree", 0), ("pine", -200), ("lavarock", -400),
              ("coral", -600), ("cloud", -800), ("galaxy_crystal", -1000)]
     for key, cz in plaza:
-        for i, (dx, dz, h, r) in enumerate([(-30, 58, 12, 25),
-                                            (30, 58, 12, -25),
-                                            (-78, 24, 13, 60),
-                                            (78, 24, 13, -60)]):
+        # 0.0.17: prop plaza menjauh dari tengah + lebih kecil agar
+        # tidak menutupi spawn/stand/gerbang dari kamera HP.
+        for i, (dx, dz, h, r) in enumerate([(-46, 62, 8.5, 25),
+                                            (46, 62, 8.5, -25),
+                                            (-80, 24, 9.5, 60),
+                                            (80, 24, 9.5, -60)]):
             folder.add(mesh_part(f"Prop_plaza_{key}_{i}", key, dx, cz + dz,
                                  h, rot_y=r))
     return folder
@@ -1076,11 +1081,11 @@ def _grand_sign(ws, tag, cx, z, text, board):
     """Papan nama map besar: dua tiang chunky + billboard lebar +
     bunting bola warna tema di atasnya."""
     for i, dx in enumerate((-14, 14)):
-        ws.add(part(f"{tag}GrandPost{i}", (2.4, 15, 2.4),
-                    (cx + dx, 7.5, z), (255, 255, 255),
+        ws.add(part(f"{tag}GrandPost{i}", (2.0, 11, 2.0),
+                    (cx + dx, 5.5, z), (255, 255, 255),
                     "SmoothPlastic", "Cylinder", can_collide=False))
-        ws.add(part(f"{tag}GrandBall{i}", (3.4, 3.4, 3.4),
-                    (cx + dx, 15.8, z), board, "Neon", "Ball",
+        ws.add(part(f"{tag}GrandBall{i}", (2.8, 2.8, 2.8),
+                    (cx + dx, 11.6, z), board, "Neon", "Ball",
                     can_collide=False))
     label = Item("TextLabel", "SignText", [
         p_udim2("Size", 1, 0, 1, 0),
@@ -1099,15 +1104,15 @@ def _grand_sign(ws, tag, cx, z, text, board):
     ], [ui_corner(30), ui_stroke((255, 255, 255), 6),
         ui_gradient(board, tuple(max(0, c - 55) for c in board)), label])
     billboard = Item("BillboardGui", "SignGui", [
-        p_udim2("Size", 10.5, 0, 2.3, 0),
+        p_udim2("Size", 8.5, 0, 1.9, 0),
         p_vector3("StudsOffset", 0, 0, 0),
         p_bool("AlwaysOnTop", False),
         p_float("MaxDistance", 160),
     ], [panel])
-    ws.add(part(tag + "GrandBoard", (26, 6, 0.6), (cx, 12.5, z),
+    ws.add(part(tag + "GrandBoard", (21, 4.8, 0.6), (cx, 9.3, z),
                 board, "SmoothPlastic", transparency=1,
                 can_collide=False, children=[billboard]))
-    _bunting(ws, tag + "GrandBunt", cx - 14, cx + 14, 15.2, z, board)
+    _bunting(ws, tag + "GrandBunt", cx - 14, cx + 14, 11.2, z, board)
 
 
 def _bunting(ws, tag, x1, x2, y, z, accent, accent2=(255, 255, 255)):
@@ -1206,13 +1211,13 @@ def _theme_cluster(ws, tag, x, z, kind, accent, accent2):
 def _rebirth_shrine(ws, tag, x, z):
     """Shrine Rebirth: 4 pilar + kristal cyan melayang di atas pad."""
     for i, (dx, dz) in enumerate([(-7, -7), (7, -7), (-7, 7), (7, 7)]):
-        ws.add(part(f"{tag}Pillar{i}", (1.7, 10, 1.7),
-                    (x + dx, 5, z + dz), (240, 250, 255),
+        ws.add(part(f"{tag}Pillar{i}", (1.5, 7.5, 1.5),
+                    (x + dx, 3.75, z + dz), (240, 250, 255),
                     "SmoothPlastic", "Cylinder", can_collide=False))
         ws.add(part(f"{tag}Cap{i}", (2.3, 2.3, 2.3),
-                    (x + dx, 10.6, z + dz), (60, 230, 220),
+                    (x + dx, 8.1, z + dz), (60, 230, 220),
                     "Neon", "Ball", can_collide=False))
-    ws.add(part(tag + "Crystal", (3.4, 7, 3.4), (x, 14.5, z),
+    ws.add(part(tag + "Crystal", (2.8, 5.5, 2.8), (x, 11, z),
                 (90, 240, 230), "Glass", "Wedge", can_collide=False,
                 transparency=0.15, rot=(0, 45, 0)))
     ws.add(part(tag + "Ring", (15, 0.4, 15), (x, 0.22, z),
@@ -1267,10 +1272,10 @@ def patch9_ornaments(ws):
                             (dx, 0.55, cz + dz), accent2, "Neon",
                             "Ball", can_collide=False))
         # Orb lentera melayang mengapit plaza.
-        for i, (dx, dz) in enumerate([(-20, 44), (20, 44),
-                                      (-20, 2), (20, 2)]):
-            ws.add(part(f"{tag}Orb{i}", (1.7, 1.7, 1.7),
-                        (dx, 6.8, cz + dz), accent, "Neon", "Ball",
+        for i, (dx, dz) in enumerate([(-25, 44), (25, 44),
+                                      (-25, 2), (25, 2)]):
+            ws.add(part(f"{tag}Orb{i}", (1.4, 1.4, 1.4),
+                        (dx, 5.6, cz + dz), accent, "Neon", "Ball",
                         can_collide=False))
         _theme_cluster(ws, tag + "ClusterL", -68, cz + 56, kind,
                        accent, accent2)
@@ -1301,12 +1306,12 @@ def patch9_ornaments(ws):
                         (-52, 46, cz - 40), (255, 220, 130), "Neon",
                         "Cylinder", can_collide=False, transparency=0.3,
                         rot=(16, 0, 10)))
-    _rainbow(ws, "P9M1", 0, 70)
+    _rainbow(ws, "P9M1", 0, 74, radius=27)
     # --- World Home ---
     hx = 260
     _grand_sign(ws, "P9Home", hx, -76, "World Home\nSemua Telur Naga",
                 (165, 125, 255))
-    _rainbow(ws, "P9Home", hx, -80, radius=40)
+    _rainbow(ws, "P9Home", hx, -84, radius=30)
     _bunting(ws, "P9HomeBunt", hx - 20, hx + 20, 11, 30,
              (255, 150, 210), (190, 220, 255))
     ws.add(part("P9HomeRunner", (9, 0.16, 96), (hx, 0.3, -14),
@@ -1345,7 +1350,7 @@ def patch9_ornaments(ws):
         stand_discs.append((x, -38, (200, 165, 255)))
         stand_discs.append((x, -64, (255, 205, 60)))
     for i, (x, z, color) in enumerate(stand_discs):
-        ws.add(part(f"P9StandDisc{i}", (15, 0.35, 15), (x, 0.2, z),
+        ws.add(part(f"P9StandDisc{i}", (11, 0.35, 11), (x, 0.2, z),
                     color, "Neon", "Cylinder", can_collide=False,
                     transparency=0.4))
 
@@ -1366,7 +1371,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.16"))
+                "Hatch A Dragon Simulator\nVersi 0.0.17"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),
@@ -1491,10 +1496,10 @@ def build_workspace():
                           max(cz - 57, min(cz - 30, gz))))
         for i, (x, z) in enumerate(spots, 1):
             minions.add(part(
-                f"Minion{map_id}_{i}", (3.4, 4.2, 3.4), (x, 2.1, z),
+                f"Minion{map_id}_{i}", (2.0, 2.4, 2.0), (x, 1.2, z),
                 (120, 190, 130), "SmoothPlastic", "Ball",
                 can_collide=False,
-                children=[mesh_part("Visual", "minion", x, z, 5)] + [
+                children=[mesh_part("Visual", "minion", x, z, 2.75)] + [
                     int_value("MaxHealth", round(90 * hp_mult)),
                     int_value("RewardGold", round(45 * gold_mult)),
                     int_value("RewardGems", 0),
@@ -1504,10 +1509,10 @@ def build_workspace():
                     int_value("Damage", round(6 * hp_mult)),
                 ]))
         minions.add(part(
-            f"MinionElite{map_id}", (5.2, 6.4, 5.2), (-48, 3.2, cz - 54),
+            f"MinionElite{map_id}", (3.0, 3.7, 3.0), (-48, 1.85, cz - 54),
             (165, 110, 235), "SmoothPlastic", "Ball", can_collide=False,
             children=[mesh_part("Visual", "minion_elite", -48, cz - 54,
-                                7)] + [
+                                4)] + [
                 int_value("MaxHealth", round(90 * hp_mult)),
                 int_value("RewardGold", round(45 * gold_mult)),
                 int_value("RewardGems", 0),
@@ -1589,13 +1594,13 @@ def build_workspace():
                         can_collide=False))
         # Gerbang masuk: dua tiang tinggi + papan AREA FARMING.
         for i, xx in enumerate((-gap - 1, gap + 1)):
-            ws.add(part(f"FarmGatePost{mid}_{i}", (2.2, 8, 2.2),
-                        (xx, 4, z2), accent, "SmoothPlastic", "Ball"))
-            ws.add(part(f"FarmGateBall{mid}_{i}", (3.0, 3.0, 3.0),
-                        (xx, 8.6, z2), (255, 255, 255), "Neon", "Ball",
+            ws.add(part(f"FarmGatePost{mid}_{i}", (2.0, 6.5, 2.0),
+                        (xx, 3.25, z2), accent, "SmoothPlastic", "Ball"))
+            ws.add(part(f"FarmGateBall{mid}_{i}", (2.5, 2.5, 2.5),
+                        (xx, 7.0, z2), (255, 255, 255), "Neon", "Ball",
                         can_collide=False))
         ws.children.extend(sign(
-            f"FarmZone{mid}Sign", (0, 6.5, z2 + 2),
+            f"FarmZone{mid}Sign", (0, 5.5, z2 + 2),
             "AREA FARMING\nLawan minion untuk Gold & Gems!",
             board=accent))
         # Pad Toko Gems di plaza, di luar area farming.
@@ -1686,7 +1691,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.16")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.17")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 34), (0, 340, 0, 30),
