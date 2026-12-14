@@ -988,8 +988,8 @@ def extra_maps(ws):
     ]
     hatch = {3: "1.200", 4: "2.400", 5: "4.800", 6: "9.600"}
     gold_hatch = {3: "6.000", 4: "12.000", 5: "24.000", 6: "48.000"}
-    unlock = {3: "150.000", 4: "750.000", 5: "3.750.000",
-              6: "18.750.000"}
+    unlock = {3: "120.000", 4: "480.000", 5: "1.920.000",
+              6: "7.680.000"}
     for (mid, name, cz, base, tile_a, tile_b, egg, spot, accent,
          decor) in themes:
         ws.add(part(f"World{mid}Baseplate", (170, 1, 145), (0, -0.5, cz),
@@ -1037,7 +1037,7 @@ def extra_maps(ws):
     ws.add(part("World2GatePad3", (12, 1, 6), (0, 0.5, -263),
                 (255, 200, 40), "Neon"))
     ws.children.extend(sign("Gate2Sign", (16, 4, -257),
-                            "Map 3 Crimson Inferno\n150.000 Gold"))
+                            "Map 3 Crimson Inferno\n120.000 Gold"))
 
 
 def _theme_area(ws, tag, cx, cz, accent, leaf, prop, hill,
@@ -1358,8 +1358,8 @@ def patch9_ornaments(ws):
 def build_workspace():
     ws = Item("Workspace", "Workspace", [
         p_bool("StreamingEnabled", True),
-        p_int("StreamingMinRadius", 80),
-        p_int("StreamingTargetRadius", 96),
+        p_int("StreamingMinRadius", 70),
+        p_int("StreamingTargetRadius", 85),
     ])
 
     # --- Dunia 1: Dragon Meadow ---
@@ -1371,7 +1371,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.18"))
+                "Hatch A Dragon Simulator\nVersi 0.0.19"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),
@@ -1691,7 +1691,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.18")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.19")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 34), (0, 340, 0, 30),

@@ -65,8 +65,42 @@ missionLabel.TextWrapped = true
 reveal.ZIndex = 20
 local versionLabel = topBar:FindFirstChild("VersionLabel")
 if versionLabel then
-	versionLabel.Text = "v0.0.18"
+	versionLabel.Text = "v0.0.19"
 end
+
+-- 0.0.19 indikator session lock: hijau = data terkunci aman di
+-- sesi ini, merah = sesi tidak disimpan (lock sesi lain/gagal).
+local lockLabel = Instance.new("TextLabel")
+lockLabel.Name = "SessionLockLabel"
+lockLabel.AnchorPoint = Vector2.new(1, 0)
+lockLabel.Position = UDim2.new(1, -8, 0, 30)
+lockLabel.Size = UDim2.new(0, 150, 0, 18)
+lockLabel.BackgroundTransparency = 0.35
+lockLabel.BackgroundColor3 = Color3.fromRGB(38, 42, 74)
+lockLabel.Font = Enum.Font.FredokaOne
+lockLabel.TextSize = 11
+lockLabel.Text = "🔒 Data aman"
+lockLabel.TextColor3 = Color3.fromRGB(140, 255, 170)
+lockLabel.ZIndex = 6
+lockLabel.Parent = gui
+local lockCorner = Instance.new("UICorner")
+lockCorner.CornerRadius = UDim.new(0, 8)
+lockCorner.Parent = lockLabel
+local function refreshLock()
+	local state = player:GetAttribute("SessionLockState")
+	if state == "locked" then
+		lockLabel.Text = "🔒 Data aman"
+		lockLabel.TextColor3 = Color3.fromRGB(140, 255, 170)
+	elseif state == "unsaved" then
+		lockLabel.Text = "⚠ Sesi tidak disimpan"
+		lockLabel.TextColor3 = Color3.fromRGB(255, 150, 150)
+	else
+		lockLabel.Text = "… Memuat data"
+		lockLabel.TextColor3 = Color3.fromRGB(255, 230, 160)
+	end
+end
+player:GetAttributeChangedSignal("SessionLockState"):Connect(refreshLock)
+refreshLock()
 
 local function refresh()
 	goldLabel.Text = "   " .. formatNumber(gold.Value)
@@ -681,8 +715,11 @@ local function fitToScreen()
 			button.TextSize = buttonSize >= 56 and 14 or 11
 		end
 	end
+	-- Layar lebar: panel dibatasi 300px dan tetap di kiri kolom
+	-- tombol, jadi panel Toko tidak pernah menutupi tombol Rebirth.
 	local panelWidth = math.clamp(
-		viewport.X - buttonSize - 36, 190, 262)
+		viewport.X - buttonSize - 36, 190,
+		viewport.X >= 900 and 300 or 262)
 	for _, panel in ipairs(allPanels) do
 		local height = math.min(panelHeights[panel] or 360,
 			math.max(180, viewport.Y - 48))

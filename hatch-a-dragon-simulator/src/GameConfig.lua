@@ -5,7 +5,8 @@
 local GameConfig = {}
 
 -- Balancing progresi jangka panjang: harga telur x2 per map dan biaya
--- membuka map x5 per map (lihat field HatchCost/UnlockCost di tabel
+-- membuka map x4 per map sejak 0.0.19 (perintah Gemini: kumulatif
+-- unlock Map 6 cap ~36 jam; lihat field HatchCost/UnlockCost di tabel
 -- Maps), supaya pemain tidak terlalu cepat menyelesaikan semua map.
 GameConfig.BaseDragonPower = 5 -- power dasar sebelum multiplier rarity
 -- Equip limit: hanya 6 naga terkuat yang terpasang, mengikuti pemain,
@@ -113,6 +114,13 @@ end
 
 -- Total bonus pecahan satu skill pada level tertentu (berbatas):
 -- jumlah LevelPercents level 1..level, dibagi 100.
+-- 0.0.19 hard cap multiplier skill (perintah Gemini): total bonus
+-- tiap skill tidak pernah melewati batas ini walau data/level korup.
+GameConfig.SkillHardCaps = {
+	Kekayaan = 0.50, Kekuatan = 0.40, Ketahanan = 0.60,
+	Keberuntungan = 0.20, PemburuGems = 0.20, Kecepatan = 0.10,
+}
+
 function GameConfig.SkillBonus(skillId, level)
 	local skill = GameConfig.GetSkill(skillId)
 	if not skill then
@@ -124,7 +132,8 @@ function GameConfig.SkillBonus(skillId, level)
 	for i = 1, clamped do
 		totalPercent += skill.LevelPercents[i] or 0
 	end
-	return totalPercent / 100
+	local cap = GameConfig.SkillHardCaps[skillId] or 0
+	return math.min(cap, totalPercent / 100)
 end
 
 -- Bonus % yang diberikan level berikutnya dari currentLevel;
@@ -212,10 +221,9 @@ GameConfig.Rarities = {
 -- naik 20% per map (GoldDropMultiplier = 1,2^(map-1): x1, x1,2, x1,44,
 -- x1,728, x2,0736, x2,48832) agar pemain tidak terlalu mudah
 -- menyelesaikan map. Harga telur x2 per map (300, 600, 1.200, 2.400,
--- 4.800, 9.600) dan biaya membuka map x5 per map (Map 2 = 30.000,
--- Map 3 = 150.000, Map 4 = 750.000, Map 5 = 3.750.000,
--- Map 6 = 18.750.000). Map 3+ belum dibangun; baris polanya disiapkan
--- di bawah, aktifkan saat map-nya dibuat.
+-- 4.800, 9.600) dan biaya membuka map x4 per map sejak 0.0.19 (Map 2 = 30.000,
+-- Map 3 = 120.000, Map 4 = 480.000, Map 5 = 1.920.000,
+-- Map 6 = 7.680.000; kumulatif unlock ~32,7 jam simulasi).
 -- Deteksi map dari posisi karakter: Dunia 2 ada di sekitar z=-135
 -- (baseplate z -90 s.d. -180), Dunia 1 di sekitar z=0, jadi karakter
 -- dengan z < -80 dianggap berada di Map 2.
@@ -228,16 +236,16 @@ GameConfig.Maps = {
 		HatchCost = 600, UnlockCost = 30000, MaxZ = -80 },
 	{ Id = 3, Name = "Crimson Inferno", PowerMultiplier = 2.25,
 		DifficultyMultiplier = 3.24, GoldDropMultiplier = 1.44,
-		HatchCost = 1200, UnlockCost = 150000, MaxZ = -200 },
+		HatchCost = 1200, UnlockCost = 120000, MaxZ = -200 },
 	{ Id = 4, Name = "Abyssal Tides", PowerMultiplier = 3.375,
 		DifficultyMultiplier = 5.832, GoldDropMultiplier = 1.728,
-		HatchCost = 2400, UnlockCost = 750000, MaxZ = -335 },
+		HatchCost = 2400, UnlockCost = 480000, MaxZ = -335 },
 	{ Id = 5, Name = "Skyward Horizons", PowerMultiplier = 5.0625,
 		DifficultyMultiplier = 10.4976, GoldDropMultiplier = 2.0736,
-		HatchCost = 4800, UnlockCost = 3750000, MaxZ = -470 },
+		HatchCost = 4800, UnlockCost = 1920000, MaxZ = -470 },
 	{ Id = 6, Name = "Stellar Nexus", PowerMultiplier = 7.59375,
 		DifficultyMultiplier = 18.89568, GoldDropMultiplier = 2.48832,
-		HatchCost = 9600, UnlockCost = 18750000, MaxZ = -605 },
+		HatchCost = 9600, UnlockCost = 7680000, MaxZ = -605 },
 }
 
 function GameConfig.GetMap(mapId)
@@ -268,7 +276,7 @@ function GameConfig.HatchCostForMap(map)
 	return (map and map.HatchCost) or 300
 end
 
--- Biaya membuka map (x5 per map; field UnlockCost di tabel Maps).
+-- Biaya membuka map (x4 per map sejak 0.0.19; field UnlockCost).
 function GameConfig.UnlockCostForMap(map)
 	return (map and map.UnlockCost) or 0
 end

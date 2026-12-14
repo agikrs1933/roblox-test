@@ -239,7 +239,10 @@ local function totalPower(data)
 		end
 		total += entry.Power
 	end
-	total = math.floor(total * (1 + skillBonus(data, "Kekuatan")))
+	-- 0.0.19 hard cap: multiplier damage skill maks x1,40.
+	local damageMult = math.min(1.40,
+		1 + skillBonus(data, "Kekuatan"))
+	total = math.floor(total * damageMult)
 	return math.max(total, Config.BaseDragonPower)
 end
 
@@ -299,6 +302,9 @@ local function syncStats(player)
 	player:SetAttribute("DragonTrail", data.Trail == true)
 	player:SetAttribute("LuckUntil", data.LuckUntil or 0)
 	player:SetAttribute("RebirthPoints", data.RebirthPoints or 0)
+	player:SetAttribute("SessionLockState",
+		loadFailed[player] and "unsaved"
+			or (sessionLock[player] and "locked" or "loading"))
 	for _, skill in ipairs(Config.SkillTree) do
 		player:SetAttribute("Skill_" .. skill.Id,
 			skillLevel(data, skill.Id))
@@ -1028,6 +1034,7 @@ end
 -- (5 x multiplier rarity x multiplier map; God dari persennya), jadi
 -- Basic Map 1: damage 5, HP 60; Secret Map 1: damage 1500, HP 18000.
 local dragonHpBars = {}
+local wingCache = {} -- [Model] = {LeftWing, RightWing}
 local function setupDragonHp(model, dragon, data)
 	local maxHp = math.max(60, math.floor(12 * dragonPower(dragon, data)
 		* (1 + skillBonus(data, "Ketahanan"))))
@@ -1125,6 +1132,7 @@ local function rebuildFollowers(player)
 	-- Bebaskan entri HP bar model lama (sebelumnya bocor tiap rebuild).
 	for _, model in ipairs(followerModels[player] or {}) do
 		dragonHpBars[model] = nil
+		wingCache[model] = nil
 	end
 	local folderName = tostring(player.UserId)
 	local old = dragonsRoot:FindFirstChild(folderName)
@@ -1173,10 +1181,11 @@ local FOLLOW_OFFSETS = {
 }
 
 local attackState = {} -- [Player] = {Object = BasePart, Until = clock}
+local heartbeatFrame = 0
 
 RunService.Heartbeat:Connect(function(deltaTime)
-	local bob = math.sin(os.clock() * 3) * 0.25
 	local now = os.clock()
+	heartbeatFrame += 1
 	for player, models in pairs(followerModels) do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -1185,8 +1194,24 @@ RunService.Heartbeat:Connect(function(deltaTime)
 			local attacking = attack and attack.Object.Parent
 				and attack.Object:GetAttribute("Alive") == true
 				and os.clock() < attack.Until
+			-- 0.0.19 animasi responsif tanpa kalkulasi idle berat:
+			-- pemain idle dianimasikan ~20Hz, menyerang tiap frame.
+			if not attacking and heartbeatFrame % 3 ~= 0 then
+				continue
+			end
 			for index, model in ipairs(models) do
 				if model.Parent then
+					-- 0.0.19 LOD naga >50 stud dari pemilik: snap
+					-- ke posisi ikut tanpa squash/flap/trigonometri.
+					if not attacking
+						and (model:GetPivot().Position
+							- root.Position).Magnitude > 50 then
+						local offset = FOLLOW_OFFSETS[index]
+							or Vector3.new(0, 2.5, 4 + index)
+						model:PivotTo(root.CFrame
+							* CFrame.new(offset))
+						continue
+					end
 					local target
 					-- 0.0.17 animasi serangan jelas: tiap naga meluncur
 					-- masuk (dive) bergantian mengikuti siklus hit 0,55 dtk,
@@ -1255,9 +1280,16 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					local flap = math.sin(os.clock() * (attacking and 16 or 10)
 						+ index * 1.3) * 0.55
 					local pivot = model:GetPivot()
+					local wings = wingCache[model]
+					if not wings then
+						wings = {
+							model:FindFirstChild("LeftWing"),
+							model:FindFirstChild("RightWing"),
+						}
+						wingCache[model] = wings
+					end
 					for _, side in ipairs({ -1, 1 }) do
-						local wing = model:FindFirstChild(
-							side < 0 and "LeftWing" or "RightWing")
+						local wing = wings[side < 0 and 1 or 2]
 						if wing then
 							wing.CFrame = pivot
 								* CFrame.new(2.05 * side, 0.55, 0.42)
@@ -2219,7 +2251,7 @@ end)
 -- Rate spawn final: Common 55,9%, Uncommon 27%, Rare 12%,
 -- Epic 4,5%, Legendary 0,5%, Mythical 0,1%. Slot elite terjamin
 -- Legendary (20% naik Mythical). Drop Gold x1/1,5/3/6/15/40,
--- Potion Luck 0/0/0/8%/35%/pasti. 0.0.6: Gems tidak lagi pasti;
+-- Potion Luck 0/0/0/6%/26,25%/75% (0.0.19 drop -25%). 0.0.6: Gems tidak lagi pasti;
 -- tiap minion di-roll chance drop Gems saat mati (maksimal 60%,
 -- tidak ada yang pasti): 1%/3%/15%/30%/50%/60%, jumlah bila
 -- drop 1/1/1/2-3/5-8/15. Tanpa Secret/God untuk minion.
@@ -2253,15 +2285,15 @@ local MINION_RARITIES = {
 	{ Name = "Epic", Chance = 4.5, Scale = 6, Size = 1.08,
 		Color = Color3.fromRGB(190, 110, 255),
 		GoldMult = 6, GemChance = 0.3, GemsMin = 2, GemsMax = 3,
-		Potion = 0.08 },
+		Potion = 0.06 },
 	{ Name = "Legendary", Chance = 0.5, Scale = 12, Size = 1.15,
 		Color = Color3.fromRGB(255, 205, 60),
 		GoldMult = 15, GemChance = 0.5, GemsMin = 5, GemsMax = 8,
-		Potion = 0.35 },
+		Potion = 0.2625 },
 	{ Name = "Mythical", Chance = 0.1, Scale = 25, Size = 1.25,
 		Color = Color3.fromRGB(255, 90, 200),
 		GoldMult = 40, GemChance = 0.6, GemsMin = 15, GemsMax = 15,
-		Potion = 1 },
+		Potion = 0.75 },
 }
 local function rollMinionRarity(elite)
 	if elite then
@@ -2721,6 +2753,10 @@ local function setupBreakable(object)
 			end
 		end
 		local respawnSeconds = objectNumber(object, "RespawnSeconds", 8)
+		-- 0.0.19 spawn elite -15%: respawn elite 1/0,85x lebih lama.
+		if objectNumber(object, "Elite", 0) == 1 then
+			respawnSeconds = respawnSeconds / 0.85
+		end
 		task.delay(respawnSeconds, function()
 			if object.Parent then
 				-- Pulihkan transparansi DULU, baru roll rarity: urutan
@@ -3098,6 +3134,11 @@ task.spawn(function()
 						or 6
 					animateMinionAttack(minion, home, facing,
 						targetRoot, zone)
+					-- 0.0.19 hitbox lunge radius wajar 7,5 stud:
+					-- pemain yang sudah menjauh tidak kena damage.
+					if (targetRoot.Position - minion.Position).Magnitude > 7.5 then
+						continue
+					end
 					particleBurst(minion.Position
 						+ Vector3.new(0, 1.4, 0),
 						Color3.fromRGB(255, 130, 130), 6, 6)
