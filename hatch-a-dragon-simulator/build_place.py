@@ -234,10 +234,6 @@ def place_mesh_props(ws):
     for i, (x, z) in enumerate(trees):
         folder.add(mesh_part(f"Prop_tree_{i}", "tree", x, z, 8,
                              rot_y=x * 3 % 360))
-    folder.add(mesh_part("Prop_tree_island1", "tree", -70, -20, 7,
-                         base_y=26))
-    folder.add(mesh_part("Prop_tree_island2", "tree", 72, 6, 7,
-                         rot_y=40, base_y=30))
     for i, (x, z) in enumerate([(202, -70), (318, -70), (198, 52),
                                 (322, 52)]):
         folder.add(mesh_part(f"Prop_tree_home{i}", "tree", x, z, 9,
@@ -246,8 +242,8 @@ def place_mesh_props(ws):
               ("coral", -600, 8.5), ("cloud", -800, 8),
               ("galaxy_crystal", -1000, 9.5)]
     for key, cz, height in themes:
-        for i, (dx, dz) in enumerate([(-76, 44), (76, 44), (-76, -44),
-                                      (76, -44), (-76, 0), (76, 0)]):
+        # 0.0.29: sepasang prop tema simetris saja per map.
+        for i, (dx, dz) in enumerate([(-72, 40), (72, 40)]):
             folder.add(mesh_part(f"Prop_{key}_{i}", key, dx, cz + dz,
                                  height, rot_y=dx + dz))
     folder.add(mesh_part("Prop_crystal_l", "crystal_ice", -46, -148, 8,
@@ -259,10 +255,8 @@ def place_mesh_props(ws):
     for key, cz in plaza:
         # 0.0.17: prop plaza menjauh dari tengah + lebih kecil agar
         # tidak menutupi spawn/stand/gerbang dari kamera HP.
-        for i, (dx, dz, h, r) in enumerate([(-52, 62, 7, 25),
-                                            (52, 62, 7, -25),
-                                            (-80, 24, 8, 60),
-                                            (80, 24, 8, -60)]):
+        for i, (dx, dz, h, r) in enumerate([(-56, 58, 6.5, 25),
+                                            (56, 58, 6.5, -25)]):
             folder.add(mesh_part(f"Prop_plaza_{key}_{i}", key, dx, cz + dz,
                                  h, rot_y=r))
     return folder
@@ -1084,20 +1078,11 @@ def _theme_area(ws, tag, cx, cz, accent, leaf, prop, hill,
                 half_w=56, half_d=42):
     """0.0.3: bingkai bersih — lampu jalur, bukit latar, pulau melayang.
     Prop tema ikoniknya model Blender dari server, bukan part kecil."""
-    for i, (dx, dz) in enumerate([(-13, 24), (13, -16)]):
+    # 0.0.29 terkonsep: hanya sepasang lampu simetris mengapit jalur;
+    # bukit blob + pulau melayang acak dihapus (ornamen tidak jelas).
+    for i, (dx, dz) in enumerate([(-13, 24), (13, 24)]):
         _lamp(ws, f"{tag}Lamp{i}", cx + dx, cz + dz,
               color=tuple(min(255, c + 60) for c in accent))
-    for i, (dx, r) in enumerate([(-38, 17), (0, 22), (38, 17)]):
-        ws.add(part(f"{tag}Hill{i}", (r * 2, r * 0.95, r * 2),
-                    (cx + dx, -4, cz - half_d - 34), hill,
-                    "SmoothPlastic", "Ball", can_collide=False))
-    for i, (dx, y, dz) in enumerate([(-half_w - 16, 27, -8),
-                                     (half_w + 16, 31, 14)]):
-        ws.add(part(f"{tag}Island{i}", (10, 2, 10), (cx + dx, y, cz + dz),
-                    leaf, "SmoothPlastic", "Ball", can_collide=False))
-        ws.add(part(f"{tag}IslandUnder{i}", (9, 7, 9),
-                    (cx + dx, y - 4, cz + dz), hill, "SmoothPlastic",
-                    "Wedge", can_collide=False))
 
 def patch2_visuals(ws):
     """Bingkai tema bersih tiap map + air mancur Map 1."""
@@ -1115,7 +1100,7 @@ def patch2_visuals(ws):
                 "crystal", (80, 66, 150), half_w=78, half_d=66)
     _theme_area(ws, "P2Home", 260, -12, (190, 160, 255), (255, 170, 210),
                 "tree", (215, 200, 255), half_w=58, half_d=62)
-    _fountain(ws, "P2Fountain", 0, -2)
+    # 0.0.29: air mancur tengah plaza dihapus, jalur bersih.
 
 def _grand_sign(ws, tag, cx, z, text, board):
     """Papan nama map besar: dua tiang chunky + billboard lebar +
@@ -1411,9 +1396,6 @@ def clean026(ws):
             ws.add(part(f"C26Path{mid}_{i}",(10,0.34,8),(0,0.34,cz+50-i*8),col,"SmoothPlastic",can_collide=False))
         for side in (-1,1):
             ws.add(part(f"C26PathEdge{mid}_{side}",(0.8,0.5,82),(5.6*side,0.4,cz+14),accent,"SmoothPlastic",can_collide=False))
-            _tree(ws,f"C26Tree{mid}_{side}",64*side,cz+42,leaf,0.72)
-            _tree(ws,f"C26TreeB{mid}_{side}",64*side,cz-8,leaf,0.62)
-            _lamp(ws,f"C26Lamp{mid}_{side}",14*side,cz+34)
         # kanopi bergaris di atas stand telur utama tiap map
         stands=[(-40,14),(-40,-14)] if mid==1 else [(-58,cz+20),(-58,cz-8)]
         for si,(x,z) in enumerate(stands):
@@ -1424,6 +1406,24 @@ def clean026(ws):
                 col=accent if j%2==0 else (255,255,255)
                 ws.add(part(f"C26Canopy{mid}_{si}_{j}",(2.3,0.55,11),(x-4.6+j*2.3,8.8,z),col,"SmoothPlastic",can_collide=False,rot=(0,0,7 if j<2 else -7 if j>2 else 0)))
             ws.add(part(f"C26CanopyTop{mid}_{si}",(1.6,1.6,1.6),(x,9.8,z),(255,220,90),"Neon","Ball",can_collide=False))
+
+def concept029(ws):
+    """0.0.29 map terkonsep ala Pet Simulator: tiap map satu identitas
+    jelas - sepasang pilar tema mengapit jalur masuk farming + strip
+    warna tema di plaza. Tanpa ornamen acak."""
+    maps=[(1,0,(238,105,170)),(2,-200,(92,175,235)),(3,-400,(238,105,55)),
+          (4,-600,(65,185,225)),(5,-800,(245,190,75)),(6,-1000,(165,125,245))]
+    for mid,cz,accent in maps:
+        for side in (-1,1):
+            ws.add(part(f"K29Pillar{mid}_{side}",(2.2,9,2.2),(10*side,4.5,cz-24),
+                        (255,255,255),"SmoothPlastic","Cylinder",can_collide=False))
+            ws.add(part(f"K29PillarTop{mid}_{side}",(3,3,3),(10*side,10,cz-24),
+                        accent,"Neon","Ball",can_collide=False))
+            ws.add(part(f"K29Strip{mid}_{side}",(16,0.3,2),(30*side,0.35,cz+52),
+                        accent,"SmoothPlastic",can_collide=False))
+        ws.add(part(f"K29Arch{mid}",(22,1.2,1.2),(0,9.2,cz-24),accent,
+                    "SmoothPlastic",can_collide=False))
+
 
 def build_workspace():
     ws = Item("Workspace", "Workspace", [
@@ -1441,7 +1441,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.28"))
+                "Hatch A Dragon Simulator\nVersi 0.0.29"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),
@@ -1688,6 +1688,7 @@ def build_workspace():
     design(ws)
     patch2_visuals(ws)
     clean026(ws)  # 0.0.26: patch9 blob dihapus
+    concept029(ws)  # 0.0.29: identitas tema ringkas simetris
     place_mesh_props(ws)
     return ws
 
@@ -1761,7 +1762,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.28")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.29")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),

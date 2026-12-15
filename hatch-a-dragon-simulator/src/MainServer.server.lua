@@ -1581,11 +1581,13 @@ RunService.Heartbeat:Connect(function(deltaTime)
 						if bite then
 							if cycle < 0.45 then -- ancang + rahang buka
 								local t = cycle / 0.45
+								t = t * t * (3 - 2 * t) -- 0.0.29 easing ancang
 								radius = 4.6 + t * 0.7
 								height = 2.6 + t * 0.5
 								biteOpen = t
 							elseif cycle < 0.58 then -- snap gigitan
 								local t = (cycle - 0.45) / 0.13
+								t = 1 - (1 - t) ^ 3 -- 0.0.29 snap cepat lalu lembut
 								radius = 5.3 - t * 3.1
 								height = 3.1 - t * 1.5
 								strike = t
@@ -1625,17 +1627,17 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					local yawRate = root.AssemblyAngularVelocity.Y
 					local bank = math.clamp(-yawRate * 0.55, -0.45, 0.45)
 					local roll = bank
-						+ math.sin(now * 15.7 + index * 1.4) * 0.10
+						+ math.sin(now * 11.0 + index * 1.4 - 0.6) * 0.16
 						+ strike * 0.45 * (index % 2 == 0 and 1 or -1)
 					-- 0.0.25 pitch dibatasi +-15 derajat (0,26 rad)
 					-- agar tidak terbalik; strike maks 0,45.
 					local pitch = fainted and 0.85
 						or math.clamp(
-							math.sin(now * 12.57 + index * 1.4 - 0.7)
-								* 0.13 + strike * 0.32, -0.26, 0.45)
+							math.sin(now * 11.0 + index * 1.4 - 0.9)
+								* 0.17 + strike * 0.32, -0.26, 0.45)
 					-- 0.0.20: yaw mesh + goyangan kepala hidup;
 					-- wajah ke arah gerak/target, bukan punggung.
-					local sway = math.sin(now * 2.6 + index * 2.0) * 0.08 -- 0.0.25 dot wajah-target >=0,99
+					local sway = math.sin(now * 2.2 + index * 2.0) * 0.14 -- 0.0.29 kepala menoleh, dot>=0,99
 					target = target
 						* CFrame.Angles(0,
 							(model:GetAttribute("MeshYaw") or 0) - sway, 0)
@@ -1661,8 +1663,8 @@ RunService.Heartbeat:Connect(function(deltaTime)
 							base = bodyPart.Size
 							bodyPart:SetAttribute("BaseSize", base)
 						end
-						local squash = 1 + math.sin(now * 15.7
-							+ index * 1.4) * 0.06 - strike * 0.12
+						local squash = 1 + math.sin(now * 11.0
+							+ index * 1.4) * 0.09 - strike * 0.12
 						bodyPart.Size = Vector3.new(
 							base.X * (2 - squash) ^ 0.5,
 							base.Y * squash,
@@ -1718,8 +1720,8 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					for i = 1, 3 do
 						local seg = tails[i]
 						if seg then
-							local wave = math.sin(now * 9 - i * 0.9
-								+ index * 1.4) * 0.30 * i
+							local wave = math.sin(now * 7.5 - i * 1.1
+								+ index * 1.4) * 0.38 * i
 							seg.CFrame = pivot * CFrame.new(
 								(0.35 + i * 0.22 + wave) * ds2,
 								(-0.35 + i * 0.30
@@ -3243,6 +3245,7 @@ local function setupBreakable(object)
 		local health = (object:GetAttribute("CurrentHealth") or maxHealth) - damage
 		if health > 0 then
 			object:SetAttribute("CurrentHealth", health)
+			object:SetAttribute("HurtAt", os.clock()) -- 0.0.29 reaksi kena pukul
 			label.Text = "HP " .. health .. "/" .. maxHealth
 			barFill.Size = UDim2.new(math.clamp(health / maxHealth, 0, 1), 0, 1, 0)
 			return
@@ -3655,21 +3658,29 @@ task.spawn(function()
 				{ Offset = dir * 0.4, Y = 0.10, Pitch = 0.05, Roll = 0.15 },
 				{ Offset = Vector3.zero, Y = 0, Pitch = 0, Roll = 0 },
 			}
+			-- 0.0.29 interpolasi halus antar pose, tidak patah-patah.
+			local prev = { Offset = Vector3.zero, Y = 0, Pitch = 0, Roll = 0 }
 			for _, frame in ipairs(frames) do
-				if not minion.Parent
-					or minion:GetAttribute("Alive") ~= true then
-					break
+				for step = 1, 3 do
+					if not minion.Parent
+						or minion:GetAttribute("Alive") ~= true then
+						break
+					end
+					local t = step / 3
+					t = t * t * (3 - 2 * t)
+					local pos = startPos + prev.Offset:Lerp(frame.Offset, t)
+					pos = Vector3.new(
+						math.clamp(pos.X, zone.X1 + 2, zone.X2 - 2),
+						home.Y + prev.Y + (frame.Y - prev.Y) * t,
+						math.clamp(pos.Z, zone.Z1 + 2, zone.Z2 - 2))
+					minion.CFrame = CFrame.new(pos)
+						* CFrame.Angles(0, facing, 0)
+					syncBreakableModel(minion, facing,
+						prev.Pitch + (frame.Pitch - prev.Pitch) * t,
+						prev.Roll + (frame.Roll - prev.Roll) * t)
+					task.wait(0.033)
 				end
-				local pos = startPos + frame.Offset
-				pos = Vector3.new(
-					math.clamp(pos.X, zone.X1 + 2, zone.X2 - 2),
-					home.Y + frame.Y,
-					math.clamp(pos.Z, zone.Z1 + 2, zone.Z2 - 2))
-				minion.CFrame = CFrame.new(pos)
-					* CFrame.Angles(0, facing, 0)
-				syncBreakableModel(minion, facing,
-					frame.Pitch, frame.Roll)
-				task.wait(0.06)
+				prev = frame
 			end
 		end)
 	end
@@ -3747,18 +3758,37 @@ task.spawn(function()
 							nextPos.Y,
 							math.clamp(nextPos.Z, zone.Z1 + 3, zone.Z2 - 3))
 						step = nextPos - pos
-						local hop = math.abs(math.sin(os.clock()
-							* (targetRoot and 8 or 4) + home.X))
-							* (targetRoot and 0.45 or 0.15)
+						-- 0.0.29 jalan bergoyang luwes + reaksi pukul.
+						local wob = os.clock() * (targetRoot and 9 or 5)
+							+ home.X + home.Z
+						local hop = math.abs(math.sin(wob))
+							* (targetRoot and 0.4 or 0.14)
+						local hurtAge = os.clock()
+							- (minion:GetAttribute("HurtAt") or -9)
+						local recoil = hurtAge < 0.35
+							and math.sin(hurtAge / 0.35 * math.pi) or 0
 						minion.CFrame = CFrame.new(pos + step
-							+ Vector3.new(0, hop - (pos.Y - home.Y), 0))
+							+ Vector3.new(0, hop - (pos.Y - home.Y)
+								+ recoil * 0.35, 0))
 							* CFrame.Angles(0, facing, 0)
-						syncBreakableModel(minion, facing, 0,
-							math.sin(os.clock() * 9 + home.Z) * 0.14)
-					elseif math.abs(pos.Y - home.Y) > 0.05 then
-						minion.CFrame = CFrame.new(pos.X, home.Y, pos.Z)
+						syncBreakableModel(minion, facing,
+							math.sin(wob * 2) * 0.08 - recoil * 0.45,
+							math.sin(wob) * 0.20 + recoil * 0.3)
+					else
+						-- 0.0.29 idle bernapas + goyang pelan.
+						local breath = math.sin(os.clock() * 2.4
+							+ home.X) * 0.06
+						local hurtAge = os.clock()
+							- (minion:GetAttribute("HurtAt") or -9)
+						local recoil = hurtAge < 0.35
+							and math.sin(hurtAge / 0.35 * math.pi) or 0
+						minion.CFrame = CFrame.new(pos.X,
+							home.Y + breath + recoil * 0.35, pos.Z)
 							* CFrame.Angles(0, facing, 0)
-						syncBreakableModel(minion, facing)
+						syncBreakableModel(minion, facing,
+							breath * 0.8 - recoil * 0.45,
+							math.sin(os.clock() * 1.8 + home.Z) * 0.07
+								+ recoil * 0.3)
 					end
 				end
 				-- Serang balik HANYA pemain yang menarget minion ini.
