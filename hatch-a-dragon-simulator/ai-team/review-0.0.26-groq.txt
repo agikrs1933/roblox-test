@@ -1,0 +1,16 @@
+**Rekomendasi Publikasi (Private, Rp0)**  
+Patch 0.0.26 sepertinya siap dipublikasikan dalam mode “Private” (Rp 0). Tidak ada perubahan besar pada mekanika inti (rarity, drop, skill caps, dll.) sehingga tidak menimbulkan risiko game‑balance yang drastis.
+
+**Risiko Utama yang Perlu Dipertimbangkan**
+
+| Risiko | Penjelasan Singkat | Mitigasi |
+|--------|--------------------|----------|
+| **Bug & Crash** | Perubahan dunia (plaza, jalur, kanopi, blob) serta perubahan skala naga bisa menimbulkan konflik scripting atau memori yang tidak terduga. | Jalankan tes beta di server staging, gunakan Roblox Studio’s “Start Server” dan “Start Client” untuk memeriksa error logs. |
+| **Performance** | Penambahan “hover” dan “snapping” pada serangan slot serta minion rarity may increase hit‑testing, dapat menurunkan FPS terutama di perangkat mobile. | Profiling menggunakan “Profile” tab, optimalkan loop, batasi jumlah minion aktif. |
+| **Gameplay Imbalance** | Meskipun tidak mengubah caps, menurunkan ukuran naga dan menambahkan efek “snapping” dapat membuat pertempuran terasa lebih ringan/lebih berat. | Lakukan play‑testing dengan pemain beragam, kumpulkan feedback dan sesuaikan parameter kecil. |
+| **Pelanggaran Hak Cipta** | Jika objek “blob raksasa” atau “kanopi stand bergaris” berasal dari game lain (contoh Pet Simulator), dapat dianggap pelanggaran. | Pastikan semua asset bersumber dari aset Roblox Marketplace atau memiliki izin eksplisit. |
+| **Pelanggaran Roblox TOS** | Fitur “God mode” atau “locked rarity” yang tidak diubah dapat menimbulkan ketidakseimbangan yang berpotensi memancing exploit. | Verifikasi bahwa mekanik “God mode” tidak memungkinkan bypass sistem ekonomi atau exploit. |
+| **Kompatibilitas Versi** | Patch menggunakan versi Luau yang spesifik (Basic 0.38‑Secret 1.0, God 1.18‑1.48). Jika ada update sistem Roblox, script bisa tidak kompatibel. | Selalu cek catatan rilis Roblox sebelum release, update dependencies bila perlu. |
+
+**Kesimpulan**  
+Patch ini layak dipublikasikan secara private. Pastikan semua asset legal, lakukan pengujian menyeluruh (bug, performa, balance), dan monitor feedback pengguna. Dengan mitigasi di atas, risiko utama bisa diminimalisir.

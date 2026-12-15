@@ -223,16 +223,16 @@ def place_mesh_props(ws):
     gates = [(0, -80), (0, -266)] + [(0, cz - 66)
                                      for cz in (-400, -600, -800)]
     for i, (x, z) in enumerate(gates):
-        folder.add(mesh_part(f"Prop_gate_{i}", "gate", x, z, 17))
+        folder.add(mesh_part(f"Prop_gate_{i}", "gate", x, z, 13))
     for cz in (0, -200, -400, -600, -800, -1000):
-        folder.add(mesh_part(f"Prop_farmgate_{cz}", "gate", 0, cz - 26, 12.5))
-    folder.add(mesh_part("Prop_house_1", "house", 68, 34, 12, rot_y=90))
+        folder.add(mesh_part(f"Prop_farmgate_{cz}", "gate", 0, cz - 26, 10))
+    folder.add(mesh_part("Prop_house_1", "house", 68, 34, 10, rot_y=90))
     folder.add(mesh_part("Prop_house_home", "house", 322, -16, 11,
                          rot_y=-90))
     trees = [(-76, 52), (76, -52), (-76, -52), (-76, 8), (76, 8),
              (204, 28), (316, 28), (204, -54), (316, -54)]
     for i, (x, z) in enumerate(trees):
-        folder.add(mesh_part(f"Prop_tree_{i}", "tree", x, z, 9.5,
+        folder.add(mesh_part(f"Prop_tree_{i}", "tree", x, z, 8,
                              rot_y=x * 3 % 360))
     folder.add(mesh_part("Prop_tree_island1", "tree", -70, -20, 7,
                          base_y=26))
@@ -259,10 +259,10 @@ def place_mesh_props(ws):
     for key, cz in plaza:
         # 0.0.17: prop plaza menjauh dari tengah + lebih kecil agar
         # tidak menutupi spawn/stand/gerbang dari kamera HP.
-        for i, (dx, dz, h, r) in enumerate([(-46, 62, 8.5, 25),
-                                            (46, 62, 8.5, -25),
-                                            (-80, 24, 9.5, 60),
-                                            (80, 24, 9.5, -60)]):
+        for i, (dx, dz, h, r) in enumerate([(-52, 62, 7, 25),
+                                            (52, 62, 7, -25),
+                                            (-80, 24, 8, 60),
+                                            (80, 24, 8, -60)]):
             folder.add(mesh_part(f"Prop_plaza_{key}_{i}", key, dx, cz + dz,
                                  h, rot_y=r))
     return folder
@@ -990,29 +990,22 @@ def decor6(ws):
 def design(ws):
     """Reset visual bersih sesuai referensi: sedikit bentuk besar rapi."""
     # Map 1: plaza kotak-kotak krem-pink berpinggiran putih
-    for ix in range(-2, 3):
-        for iz in range(-2, 4):
-            color = (255, 248, 235) if (ix + iz) % 2 == 0 else (255, 226, 236)
-            ws.add(part(f"PlazaTile{ix}_{iz}", (18, 0.24, 18),
-                        (ix * 18, 0.12, iz * 18 + 4), color,
+    for ix in range(-4, 5):
+        for iz in range(-5, 6):
+            color = (248, 232, 205) if (ix + iz) % 2 == 0 else (246, 205, 220)
+            ws.add(part(f"PlazaTile{ix}_{iz}", (11, 0.24, 11),
+                        (ix * 11, 0.12, iz * 11 + 4), color,
                         "SmoothPlastic", can_collide=False))
     ws.add(part("PlazaEdge", (84, 0.5, 112), (0, -0.05, 4),
                 (255, 255, 255), "SmoothPlastic", can_collide=False))
     # Gerbang/rumah/pohon Map 1: model Blender dari server.
-    for i, (x, y, z) in enumerate([(-70, 26, -20), (72, 30, 6),
-                                   (0, 36, -78)], 1):
-        ws.add(part(f"Island{i}", (16, 3, 16), (x, y, z),
-                    (120, 215, 130), "SmoothPlastic", "Ball",
-                    can_collide=False))
-        ws.add(part(f"IslandUnder{i}", (10, 7, 10), (x, y - 4, z),
-                    (160, 115, 80), "SmoothPlastic", "Wedge",
-                    can_collide=False))
+    # 0.0.26: pulau blob besar dihapus (menutupi layar di screenshot).
     # Map 2: jalan kotak-kotak biru berpinggiran salju
-    for ix in range(-2, 2):
-        for iz in range(-2, 3):
-            color = (238, 250, 255) if (ix + iz) % 2 == 0 else (199, 232, 255)
-            ws.add(part(f"FrostTile{ix}_{iz}", (18, 0.24, 18),
-                        (ix * 18 + 9, 0.12, -200 + iz * 18), color,
+    for ix in range(-4, 5):
+        for iz in range(-5, 6):
+            color = (226, 242, 252) if (ix + iz) % 2 == 0 else (188, 222, 246)
+            ws.add(part(f"FrostTile{ix}_{iz}", (11, 0.24, 11),
+                        (ix * 11, 0.12, -200 + iz * 11), color,
                         "SmoothPlastic", can_collide=False))
     # Gerbang/pinus/kristal Map 2: model Blender dari server.
 
@@ -1046,11 +1039,11 @@ def extra_maps(ws):
         ws.children.extend(sign(f"World{mid}Sign", (0, 3.5, cz + 44),
                                 f"Map {mid}\n{name}"))
         # Jalan kotak-kotak tema
-        for ix in range(-2, 2):
-            for iz in range(-2, 3):
+        for ix in range(-4, 5):
+            for iz in range(-5, 6):
                 color = tile_a if (ix + iz) % 2 == 0 else tile_b
-                ws.add(part(f"Tile{mid}_{ix}_{iz}", (18, 0.24, 18),
-                            (ix * 18 + 9, 0.12, cz + iz * 18), color,
+                ws.add(part(f"Tile{mid}_{ix}_{iz}", (11, 0.24, 11),
+                            (ix * 11, 0.12, cz + iz * 11), color,
                             "SmoothPlastic", can_collide=False))
         # Stand telur biasa + gold, Rebirth, World Home, kembali
         egg_stand(ws, f"World{mid}EggStand", -58, cz + 20, egg, spot,
@@ -1096,11 +1089,11 @@ def _theme_area(ws, tag, cx, cz, accent, leaf, prop, hill,
               color=tuple(min(255, c + 60) for c in accent))
     for i, (dx, r) in enumerate([(-38, 17), (0, 22), (38, 17)]):
         ws.add(part(f"{tag}Hill{i}", (r * 2, r * 0.95, r * 2),
-                    (cx + dx, -1, cz - half_d - 14), hill,
+                    (cx + dx, -4, cz - half_d - 34), hill,
                     "SmoothPlastic", "Ball", can_collide=False))
     for i, (dx, y, dz) in enumerate([(-half_w - 16, 27, -8),
                                      (half_w + 16, 31, 14)]):
-        ws.add(part(f"{tag}Island{i}", (15, 3, 15), (cx + dx, y, cz + dz),
+        ws.add(part(f"{tag}Island{i}", (10, 2, 10), (cx + dx, y, cz + dz),
                     leaf, "SmoothPlastic", "Ball", can_collide=False))
         ws.add(part(f"{tag}IslandUnder{i}", (9, 7, 9),
                     (cx + dx, y - 4, cz + dz), hill, "SmoothPlastic",
@@ -1402,6 +1395,36 @@ def patch9_ornaments(ws):
                     transparency=0.4))
 
 
+def clean026(ws):
+    """0.0.26 world ala Pet Simulator: plaza rapi, jalur berbingkai,
+    kanopi stand bergaris, pohon tepi kecil, tanpa blob raksasa."""
+    maps=[(1,0,(238,105,170),(92,190,112)),(2,-200,(92,175,235),(120,205,220)),
+          (3,-400,(238,105,55),(190,105,80)),(4,-600,(65,185,225),(110,205,205)),
+          (5,-800,(245,190,75),(170,205,240)),(6,-1000,(165,125,245),(125,105,205))]
+    for mid,cz,accent,leaf in maps:
+        # bingkai plaza + jalur tengah jelas spawn->farming
+        for name,size,pos in [("N",(96,0.55,1.2),(0,0.32,cz+58)),("S",(96,0.55,1.2),(0,0.32,cz-24)),
+                              ("W",(1.2,0.55,82),(-48,0.32,cz+17)),("E",(1.2,0.55,82),(48,0.32,cz+17))]:
+            ws.add(part(f"C26Frame{mid}{name}",size,pos,(255,255,255),"SmoothPlastic",can_collide=False))
+        for i in range(10):
+            col=(250,238,214) if i%2==0 else accent
+            ws.add(part(f"C26Path{mid}_{i}",(10,0.34,8),(0,0.34,cz+50-i*8),col,"SmoothPlastic",can_collide=False))
+        for side in (-1,1):
+            ws.add(part(f"C26PathEdge{mid}_{side}",(0.8,0.5,82),(5.6*side,0.4,cz+14),accent,"SmoothPlastic",can_collide=False))
+            _tree(ws,f"C26Tree{mid}_{side}",64*side,cz+42,leaf,0.72)
+            _tree(ws,f"C26TreeB{mid}_{side}",64*side,cz-8,leaf,0.62)
+            _lamp(ws,f"C26Lamp{mid}_{side}",14*side,cz+34)
+        # kanopi bergaris di atas stand telur utama tiap map
+        stands=[(-40,14),(-40,-14)] if mid==1 else [(-58,cz+20),(-58,cz-8)]
+        for si,(x,z) in enumerate(stands):
+            for px in (-4.6,4.6):
+                for pz in (-4.6,4.6):
+                    ws.add(part(f"C26CanopyPost{mid}_{si}_{px}_{pz}",(0.55,8.5,0.55),(x+px,4.25,z+pz),(255,255,255),"SmoothPlastic","Cylinder",can_collide=False))
+            for j in range(5):
+                col=accent if j%2==0 else (255,255,255)
+                ws.add(part(f"C26Canopy{mid}_{si}_{j}",(2.3,0.55,11),(x-4.6+j*2.3,8.8,z),col,"SmoothPlastic",can_collide=False,rot=(0,0,7 if j<2 else -7 if j>2 else 0)))
+            ws.add(part(f"C26CanopyTop{mid}_{si}",(1.6,1.6,1.6),(x,9.8,z),(255,220,90),"Neon","Ball",can_collide=False))
+
 def build_workspace():
     ws = Item("Workspace", "Workspace", [
         p_bool("StreamingEnabled", True),
@@ -1418,7 +1441,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.25"))
+                "Hatch A Dragon Simulator\nVersi 0.0.26"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),
@@ -1664,7 +1687,7 @@ def build_workspace():
     extra_maps(ws)
     design(ws)
     patch2_visuals(ws)
-    patch9_ornaments(ws)
+    clean026(ws)  # 0.0.26: patch9 blob dihapus
     place_mesh_props(ws)
     return ws
 
@@ -1738,7 +1761,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.25")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.26")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),
@@ -1790,7 +1813,7 @@ def build_place():
     lighting = Item("Lighting", "Lighting", [
         p_color("Ambient", (120, 130, 155)),
         p_color("OutdoorAmbient", (140, 150, 175)),
-        p_float("Brightness", 1.3),
+        p_float("Brightness", 1.05),
         p_float("ClockTime", 14.2),
         p_float("GeographicLatitude", 0),
         p_float("EnvironmentDiffuseScale", 0.6),
@@ -1807,14 +1830,14 @@ def build_place():
             p_float("Haze", 0.4),
         ]),
         Item("BloomEffect", "Bloom", [
-            p_float("Intensity", 0.18),
+            p_float("Intensity", 0.08),
             p_float("Size", 24),
             p_float("Threshold", 0.92),
         ]),
         Item("ColorCorrectionEffect", "ColorCorrection", [
             p_float("Brightness", 0.03),
-            p_float("Contrast", 0.1),
-            p_float("Saturation", 0.32),
+            p_float("Contrast", 0.04),
+            p_float("Saturation", 0.12),
         ]),
         Item("SunRaysEffect", "SunRays", [
             p_float("Intensity", 0.07),

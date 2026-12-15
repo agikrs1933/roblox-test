@@ -583,7 +583,20 @@ local function attachEmbeddedMinionVisuals()
 				local elite = object.Name:find("Elite") ~= nil
 				-- 0.0.17: minion diperkecil ~45% (5->2.75 stud,
 				-- elite 7->4) agar tidak menutupi layar HP.
+				local crest = Instance.new("Part")
+				crest.Name = "MinionCrest"
+				crest.Shape = Enum.PartType.Wedge
+				crest.Size = Vector3.new(0.35, elite and 1.3 or 0.9, 1.1)
+				crest.Color = elite and Color3.fromRGB(255, 205, 60)
+					or Color3.fromRGB(255, 90, 90)
+				crest.Material = Enum.Material.Neon
+				crest.Anchored = true
+				crest.CanCollide = false
+				crest.CanQuery = false
+				crest.CanTouch = false
+				crest.Parent = object
 				breakableModels[object] = {
+					Crest = crest,
 					Model = visual,
 					Height = elite and 4 or 2.75,
 					BaseHeight = elite and 4 or 2.75,
@@ -630,6 +643,12 @@ local function syncBreakableModel(object, spinAngle, pitch, roll)
 			ring.CFrame = CFrame.new(object.Position.X, 0.35,
 				object.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
 		end
+		if entry.Crest then
+			entry.Crest.CFrame = CFrame.new(object.Position.X,
+				y + entry.Height / 2 + 0.35, object.Position.Z)
+				* CFrame.Angles(-(pitch or 0), spinAngle or 0,
+					-(roll or 0))
+		end
 		return
 	end
 	local bbCF, bbSize = model:GetBoundingBox()
@@ -664,14 +683,15 @@ local function buildDragonModel(dragon)
 		local rank = ({ Basic = 1, Uncommon = 2, Rare = 3, Epic = 4,
 			Legendary = 5, Mythical = 6, Secret = 7, God = 8 })[rarity.Name] or 1
 		local rarityScale = {
-			Basic = 0.52, Uncommon = 0.62, Rare = 0.72, Epic = 0.85,
-			Legendary = 1.0, Mythical = 1.18, Secret = 1.38, God = 1.55,
+			-- 0.0.26 lebih kecil agar tidak makan space; God terbesar.
+			Basic = 0.38, Uncommon = 0.45, Rare = 0.53, Epic = 0.62,
+			Legendary = 0.73, Mythical = 0.86, Secret = 1.0, God = 1.18,
 		}
 		local scale = rarityScale[rarity.Name] or 0.72
 		if rarity.Name == "God" then
 			local variant = dragon.GodVariant or "Normal"
-			scale = variant == "Exclusive" and 1.9
-				or variant == "Limited" and 1.72 or 1.55
+			scale = variant == "Exclusive" and 1.48
+				or variant == "Limited" and 1.32 or 1.18
 		end
 		local body = model:FindFirstChildWhichIsA("BasePart", true)
 		if body then
@@ -710,7 +730,7 @@ local function buildDragonModel(dragon)
 		-- Overlay 0.0.24: wajah/kepala -Z lokal, ekor +Z; orn()
 	-- mencerminkan z dari desain lama agar ornamen di wajah.
 		-- Ukuran overlay ikut scale naga; faktor garang f naik rank.
-		local f = 0.55 + rank * 0.22 -- Basic 0,77 ... Secret 2,09
+		local f = 0.62 + rank * 0.11 -- Basic 0,77 ... Secret 2,09
 		local function orn(name, shape, size, pos, color, material, rot, transp)
 			local piece = Instance.new("Part")
 			piece.Name = name
@@ -733,9 +753,15 @@ local function buildDragonModel(dragon)
 			piece.Parent = model
 			return piece
 		end
+		-- 0.0.26 rahang bawah: membuka-menutup saat menggigit.
+		orn("LowerJaw", Enum.PartType.Wedge,
+			Vector3.new(0.78, 0.24, 0.72),
+			Vector3.new(0, -0.34, 1.16),
+			Color3.fromRGB(255, 170, 190), nil,
+			CFrame.Angles(math.rad(8), 0, 0))
 		-- Cincin rarity di bawah: makin besar dan menyala per rank.
 		orn("RarityRing", Enum.PartType.Cylinder,
-			Vector3.new(0.16, 3.2 + rank * 0.55, 3.2 + rank * 0.55),
+			Vector3.new(0.16, 2.2 + rank * 0.28, 2.2 + rank * 0.28),
 			Vector3.new(0, -1.35, -0.1), accent,
 			rank >= 3 and Enum.Material.Neon or nil,
 			CFrame.Angles(0, 0, math.rad(90)), 0.32 - rank * 0.02)
@@ -771,7 +797,7 @@ local function buildDragonModel(dragon)
 			-- mengepak naik-turun jelas saat terbang; membesar per rank.
 			do
 				orn(side < 0 and "LeftWing" or "RightWing", Enum.PartType.Wedge,
-					Vector3.new(2.3, 1.6, 0.13) * (0.72 + rank * 0.10),
+					Vector3.new(1.9, 1.3, 0.13) * (0.58 + rank * 0.05),
 					Vector3.new(1.25 * side, 0.30, -0.38), wing,
 					rank >= 6 and Enum.Material.Neon or nil,
 					CFrame.Angles(0, math.rad(-16 * side),
@@ -880,7 +906,7 @@ local function buildDragonModel(dragon)
 		if rank >= 5 then
 			-- Aura makin kuat: Legendary tipis, Secret/God pekat.
 			orn("RarityAura", Enum.PartType.Ball,
-				Vector3.new(3.8, 3.2, 4.2), Vector3.new(0, 0.1, 0),
+				Vector3.new(3.0, 2.6, 3.4), Vector3.new(0, 0.1, 0),
 				accent, Enum.Material.Neon, nil,
 				0.92 - (rank - 5) * 0.07)
 		end
@@ -1215,8 +1241,8 @@ local function buildDragonModel(dragon)
 	end
 	-- Naga rarity tinggi tampil lebih besar (ide dari OpenRouter)
 	local rarityScale = {
-		Basic = 1, Uncommon = 1.05, Rare = 1.12, Epic = 1.22,
-		Legendary = 1.35, Mythical = 1.5, Secret = 1.7, God = 1.9,
+		Basic = 0.38, Uncommon = 0.45, Rare = 0.53, Epic = 0.62,
+		Legendary = 0.73, Mythical = 0.86, Secret = 1.0, God = 1.18,
 	}
 	model.PrimaryPart = body
 	-- Kemewahan naik per rarity: permata dahi (Epic+), mahkota emas
@@ -1254,10 +1280,10 @@ local function buildDragonModel(dragon)
 				Color3.fromRGB(255, 240, 170), Enum.Material.Neon)
 		end
 	end
-	local scale = rarityScale[rarity.Name] or 1
+	local scale = rarityScale[rarity.Name] or 0.53
 	if rarity.Name == "God" then
 		local variant = dragon.GodVariant or "Normal"
-		scale = variant == "Exclusive" and 2.4
+		scale = variant == "Exclusive" and 1.48
 			or variant == "Limited" and 2.1 or 1.9
 		local auraColor = variant == "Exclusive"
 			and Color3.fromRGB(190, 140, 255)
@@ -1444,12 +1470,12 @@ end
 -- 0.0.23 formasi V lebar di samping-belakang player: tidak
 -- menumpuk dan tidak memenuhi layar HP (offset +Z = belakang).
 local FOLLOW_OFFSETS = {
-	Vector3.new(-5.4, 3.0, 4.8),
-	Vector3.new(5.4, 3.0, 4.8),
-	Vector3.new(-6.4, 3.9, 9.0),
-	Vector3.new(6.4, 3.9, 9.0),
-	Vector3.new(-3.0, 4.8, 12.2),
-	Vector3.new(3.0, 4.8, 12.2),
+	Vector3.new(-4.2, 2.7, 4.2),
+	Vector3.new(4.2, 2.7, 4.2),
+	Vector3.new(-5.2, 3.5, 7.8),
+	Vector3.new(5.2, 3.5, 7.8),
+	Vector3.new(-2.6, 4.3, 10.6),
+	Vector3.new(2.6, 4.3, 10.6),
 }
 
 local attackState = {} -- [Player] = {Object = BasePart, Until = clock}
@@ -1498,19 +1524,46 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					-- masuk (dive) bergantian mengikuti siklus hit 0,55 dtk,
 					-- menunduk + miring saat memukul, lalu mundur lagi.
 					local strike = 0
+					local biteOpen = 0
 					if attacking then
+						-- 0.0.26 serangan naga sungguhan: slot tetap
+						-- mengelilingi target; ganjil MENGGIGIT (ancang,
+						-- rahang membuka, snap), genap MENYEMBUR (hover
+						-- jauh, kepala menunduk). Bukan orbit maju-mundur.
 						local angle = (index - 1) * (math.pi * 2 / 6)
-							+ os.clock() * 1.4
 						local center = attack.Object.Position
-						local phase = math.sin((os.clock() % 600) * 11.42
-							+ index * 1.05)
-						strike = math.max(0, phase) ^ 3
-						local lunge = 5.4 - strike * 2.7
+							+ Vector3.new(0, 1.2, 0)
+						local cycle = (os.clock() * 1.15 + index * 0.37) % 1
+						local bite = index % 2 == 1
+						local radius, height
+						if bite then
+							if cycle < 0.45 then -- ancang + rahang buka
+								local t = cycle / 0.45
+								radius = 4.6 + t * 0.7
+								height = 2.6 + t * 0.5
+								biteOpen = t
+							elseif cycle < 0.58 then -- snap gigitan
+								local t = (cycle - 0.45) / 0.13
+								radius = 5.3 - t * 3.1
+								height = 3.1 - t * 1.5
+								strike = t
+								biteOpen = 1 - t
+							else -- melayang naik kembali
+								local t = (cycle - 0.58) / 0.42
+								radius = 2.2 + t * 2.4
+								height = 1.6 + t * 1.0
+							end
+						else -- semburan: hover stabil, denyut kepala
+							radius = 5.8
+							height = 3.0 + math.sin(os.clock() * 7
+								+ index) * 0.25
+							strike = math.max(0, math.sin(
+								os.clock() * 7.2 + index * 1.7)) * 0.55
+							biteOpen = strike
+						end
 						local pos = center + Vector3.new(
-							math.cos(angle) * lunge,
-							2.1 - strike * 1.0
-								+ math.sin(os.clock() * 9 + index) * 0.22,
-							math.sin(angle) * lunge)
+							math.cos(angle) * radius, height - 1.2,
+							math.sin(angle) * radius)
 						target = CFrame.lookAt(pos, center)
 					else
 						local offset = FOLLOW_OFFSETS[index]
@@ -1610,6 +1663,15 @@ RunService.Heartbeat:Connect(function(deltaTime)
 						if wingCache[model] then
 							wingCache[model].Tails = tails
 						end
+					end
+					-- Rahang membuka saat ancang/sembur, menutup snap.
+					local jaw = model:FindFirstChild("LowerJaw")
+					if jaw then
+						local dsJ = model:GetAttribute("DragonScale") or 1
+						jaw.CFrame = pivot * CFrame.new(
+							0, (-0.34 - biteOpen * 0.34) * dsJ,
+							-1.16 * dsJ)
+							* CFrame.Angles(-biteOpen * 0.55, 0, 0)
 					end
 					for i = 1, 3 do
 						local seg = tails[i]
@@ -2817,6 +2879,17 @@ local function setupBreakable(object)
 		object:SetAttribute("GemsMax", rarity.GemsMax * gemMult)
 		object:SetAttribute("PotionChance", rarity.Potion)
 		object.Color = rarity.Color
+		-- 0.0.26 minion beda jelas dari naga: tint rarity pada mesh.
+		local visualPart = object:FindFirstChild("Visual")
+		if visualPart and visualPart:IsA("BasePart") then
+			local mapTints = {
+				Color3.fromRGB(190, 255, 200), Color3.fromRGB(190, 230, 255),
+				Color3.fromRGB(255, 195, 160), Color3.fromRGB(175, 235, 255),
+				Color3.fromRGB(255, 245, 200), Color3.fromRGB(220, 195, 255),
+			}
+			visualPart.Color = (mapTints[math.clamp(mapId, 1, 6)]
+				:Lerp(rarity.Color, 0.45)):Lerp(Color3.new(1, 1, 1), 0.35)
+		end
 		if rarityLabel then
 			rarityLabel.Text = (elite and "Elite " or "Minion ")
 				.. rarity.Name
@@ -2882,8 +2955,9 @@ local function setupBreakable(object)
 		local rank = dragonModel:GetAttribute("RarityRank") or 1
 		local color = ELEMENT_COLORS[mapId]
 		local pivot = dragonModel:GetPivot()
-		local mouth = pivot.Position + pivot.LookVector * 2.6
-			+ Vector3.new(0, 0.55, 0)
+		local dsM = dragonModel:GetAttribute("DragonScale") or 1
+		local mouth = pivot.Position + pivot.LookVector * (2.6 * dsM)
+			+ Vector3.new(0, 0.55 * dsM, 0)
 		local target = object.Position
 			+ Vector3.new(0, object.Size.Y / 2, 0)
 		local dist = (target - mouth).Magnitude

@@ -1,0 +1,12 @@
+Halo! Sebagai *reviewer* visual, berikut ulasan singkat untuk Patch 0.0.26 *Hatch A Dragon Simulator*:
+
+### **Status: LAYAK PUBLISH (Private/Playtest)**
+Pembersihan *world* (ala *Pet Simulator*), normalisasi skala naga, dan pembedaan minion secara visual sudah di jalur yang benar untuk meningkatkan kejelasan (*clarity*) dan kenyamanan mata pemain.
+
+### **Risiko Utama:**
+1. **Kurangnya Variasi Siluet & *Hitbox* (Skala Naga):** 
+   Meskipun ukuran sudah disesuaikan (0.38 - 1.48), perbedaan skala yang ekstrem antara *Basic* dan *God* berisiko membuat naga kecil sulit dilihat di tengah keramaian, atau naga besar menutupi pandangan pemain (*visual clutter*), terutama saat efek serangan aktif.
+2. **Keterbacaan Animasi Pertarungan:** 
+   Pola serangan ganjil (gigit/buka-snap) dan genap (sembur/hover) harus dipastikan memiliki *timing* transisi yang mulus. Jika terlalu kaku, animasi akan terlihat *glitchy* saat bertarung cepat.
+
+**Saran Cepat:** Uji coba *private* ini aman dilanjutkan, fokuskan pengamatan pada kenyamanan kamera saat naga *God* ukuran 1.48 beraksi di area plaza yang baru.

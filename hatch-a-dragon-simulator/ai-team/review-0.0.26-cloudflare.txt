@@ -1,0 +1,16 @@
+Review patch 0.0.26 Hatch A Dragon Simulator:
+
+Patch ini tampaknya telah memperbaiki beberapa aspek visual dan gameplay, seperti:
+
+* Menghilangkan elemen yang silau dan mengubah tampilan world menjadi lebih rapi
+* Mengurangi ukuran naga menjadi yang terkecil
+* Mengubah serangan naga menjadi ganjil (gigit) dan genap (menyembur)
+
+Namun, beberapa aspek masih belum jelas, seperti:
+
+* Tidak ada perubahan pada rarity, drop, dan God terkunci/skill caps
+* Minion dan jambul pembeda masih belum jelas
+
+Risiko utama patch ini adalah potensi gangguan pada gameplay dan kestabilan server, terutama jika patch ini tidak sempurna atau ada bug yang tidak terduga.
+
+Dalam hal layak publish privat, saya akan mengatakan bahwa patch ini masih memerlukan perbaikan dan pengujian lebih lanjut untuk memastikan bahwa patch ini aman dan stabil sebelum dipublish.

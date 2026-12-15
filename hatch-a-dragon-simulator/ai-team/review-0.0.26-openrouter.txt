@@ -1,0 +1,15 @@
+saved: /home/hatch/workspace/roblox/hatch-a-dragon-simulator/ai-team/review-0.0.26-openrouter.md
+**Layak publish privat?** Belum — deskripsi patch hanya perilaku, tidak ada bukti perubahan kode yang sebenarnya. Privat hanya batas audiens, bukan solusi bug.
+
+**Potensi masalah/risk:**
+
+- **Slot attack ganjil** — tanda buruk indeks. Bisa off-by-one/skip, dan “bisa selalu menyembur hover” hanya aman kalau timing, slot, dan cooldown konsisten. Ini paling rapuh.
+- **Serangan menyembur hover** — berisiko jebak farm drop / bypass cooldown dengan spam hover.
+- **Minion tint rarity + jambul pembeda** — tint bisa bikin duplikasi visual → pecah unik/rarity; jambul bisa mismatch anim.
+- **Ukuran naga berubah** — collision/teleport/pathing bisa bikin naga nempel di geometry atau spawn salah tempat.
+- **Blob raksasa dihapus** — script/cutscene/rarity yang mengacu blob akan rusak.
+- **Checker plaza / kanopi bergaris / lighting** — aset visual (decal/poster) sering hilang di Roblox → pink/black checkerboard; edit lighting bisa break script yang pakai property Lighting.
+
+**Kekangan positif:** rarity/drop/God terkunci, skill caps tidak berubah — tidak berarti aman, tapi menghilangkan regression nilai.
+
+**Risiko utama:** kombinasi perubahan UI world + combat + minion tanpa pengujian menyeluruh, terutama paritas slot, timing hover, dan aset visual yang tidak terverifikasi. Kandidat publish privat: **TIDAK** sampai perubahan dicek di Studio/lokal dan edge cases (slot ganjil, hover spam, duplikasi minion, naga di geometry).
