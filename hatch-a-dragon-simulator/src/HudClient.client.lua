@@ -74,7 +74,7 @@ missionLabel.TextWrapped = true
 reveal.ZIndex = 20
 local versionLabel = topBar:FindFirstChild("VersionLabel")
 if versionLabel then
-	versionLabel.Text = "v0.0.27"
+	versionLabel.Text = "v0.0.28"
 end
 
 -- 0.0.19 indikator session lock: hijau = data terkunci aman di
@@ -804,11 +804,11 @@ local guideLabel = Instance.new("TextLabel")
 guideLabel.Name = "FirstMinuteGuide"
 guideLabel.AnchorPoint = Vector2.new(0.5, 1)
 guideLabel.Position = UDim2.new(0.5, 0, 1, -14)
-guideLabel.Size = UDim2.new(0, 330, 0, 34)
+guideLabel.Size = UDim2.new(0, 330, 0, 44)
 guideLabel.BackgroundColor3 = Color3.fromRGB(30, 34, 64)
 guideLabel.BackgroundTransparency = 0.22
 guideLabel.Font = Enum.Font.FredokaOne
-guideLabel.TextSize = 14
+guideLabel.TextSize = 15
 guideLabel.TextWrapped = true
 guideLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 guideLabel.ZIndex = 8
@@ -823,9 +823,10 @@ local function refreshGuide()
 		guideLabel.Visible = false
 	elseif gold.Value < cost then
 		guideLabel.Visible = true
-		guideLabel.Text = "1) Masuk AREA FARMING  2) Lawan minion ("
+		guideLabel.Text = "Masuk AREA FARMING, ketuk minion kecil "
+			.. "(Common) — nagamu menyerang sendiri ("
 			.. formatNumber(gold.Value) .. "/" .. formatNumber(cost)
-			.. " Gold)  3) Tetaskan telur pink"
+			.. " Gold). Hindari Elite dulu!"
 	else
 		guideLabel.Visible = true
 		guideLabel.Text = "Gold cukup! Ketuk menu Telur atau stand "
@@ -835,6 +836,16 @@ end
 gold.Changed:Connect(refreshGuide)
 player:GetAttributeChangedSignal("DragonCount"):Connect(refreshGuide)
 refreshGuide()
+-- 0.0.28: lebar guide responsif agar tidak melebihi layar sempit.
+local function fitGuide()
+	local viewport = gui.AbsoluteSize
+	if viewport.X >= 50 then
+		guideLabel.Size = UDim2.new(0,
+			math.clamp(viewport.X - 180, 240, 420), 0, 44)
+	end
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitGuide)
+fitGuide()
 
 -- Menu debug KHUSUS pemilik: tombol kecil kiri bawah, hanya tampil
 -- bila server menandai IsOwner; server memvalidasi ulang tiap aksi.

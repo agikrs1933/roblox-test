@@ -2716,8 +2716,12 @@ local DEBUG_ACTIONS = {
 }
 ownerDebugRemote.OnServerEvent:Connect(function(player, action)
 	if player.UserId ~= OWNER_USER_ID then
-		logError("debug-ditolak",
-			player.Name .. " (" .. player.UserId .. ")")
+		-- 0.0.28: rate-limit log percobaan debug agar spam remote
+		-- pemain lain tidak membanjiri log server.
+		if not debounced(player, 10, "debugDenied") then
+			logError("debug-ditolak",
+				player.Name .. " (" .. player.UserId .. ")")
+		end
 		return
 	end
 	if type(action) ~= "string" or not DEBUG_ACTIONS[action] then
@@ -3381,8 +3385,17 @@ local function setupBreakable(object)
 
 	local function hit(player)
 		local data = playerData[player]
-		if not data or object:GetAttribute("Alive") ~= true
-			or not playerCanAttack(player) then
+		if not data or object:GetAttribute("Alive") ~= true then
+			return
+		end
+		if not playerCanAttack(player) then
+			-- 0.0.28: umpan balik ter-throttle, bukan diam total,
+			-- agar pemain baru paham harus masuk pagar dulu.
+			if not debounced(player, 3, "farmHint") then
+				notify(player, "Masuk ke dalam pagar AREA "
+					.. "FARMING dulu ya, lalu ketuk minion kecil!",
+					Color3.fromRGB(255, 230, 140))
+			end
 			return
 		end
 		local current = attackState[player]
@@ -4044,8 +4057,10 @@ Players.PlayerRemoving:Connect(function(player)
 	playerData[player] = nil
 	for _, model in ipairs(followerModels[player] or {}) do
 		dragonHpBars[model] = nil
+		wingCache[model] = nil -- 0.0.28: cegah leak cache sayap
 	end
 	followerModels[player] = nil
+	savingPlayers[player] = nil
 	lastActionAt[player] = nil
 	attackState[player] = nil
 	loadFailed[player] = nil
