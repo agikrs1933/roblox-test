@@ -74,7 +74,7 @@ missionLabel.TextWrapped = true
 reveal.ZIndex = 20
 local versionLabel = topBar:FindFirstChild("VersionLabel")
 if versionLabel then
-	versionLabel.Text = "v0.0.44"
+	versionLabel.Text = "v0.0.46"
 end
 
 -- 0.0.19 indikator session lock: hijau = data terkunci aman di
@@ -142,14 +142,28 @@ local function addButtonCaption(button, text)
 	-- penuh, ukuran 18. Dulu fitToScreen menyusutkan tombol jadi
 	-- kotak 44-58px dengan teks 11-14px putih tanpa stroke di
 	-- atas warna terang -> tulisan tidak terlihat di HP.
-	button.Text = text
-	button.TextColor3 = Color3.fromRGB(255, 255, 255)
-	button.TextStrokeColor3 = Color3.fromRGB(25, 25, 45)
-	button.TextStrokeTransparency = 0
-	button.Font = Enum.Font.FredokaOne
-	button.TextSize = 18
-	button.TextWrapped = false
+	-- 0.0.45: label TextLabel terpisah di atas tombol. Teks bawaan
+	-- TextButton + UIStroke putih tebal 4px membuat huruf menyatu
+	-- jadi gumpalan putih tak terbaca di HP (screenshot pemilik).
+	button.Text = ""
 	button.AutoButtonColor = true
+	local caption = button:FindFirstChild("Caption")
+	if not caption then
+		caption = Instance.new("TextLabel")
+		caption.Name = "Caption"
+		caption.Size = UDim2.new(1, 0, 1, 0)
+		caption.BackgroundTransparency = 1
+		caption.Active = false
+		caption.Parent = button
+	end
+	caption.Text = text
+	caption.Font = Enum.Font.FredokaOne
+	caption.TextSize = 20
+	caption.TextColor3 = Color3.fromRGB(255, 255, 255)
+	caption.TextStrokeColor3 = Color3.fromRGB(25, 25, 45)
+	caption.TextStrokeTransparency = 0.25
+	caption.TextWrapped = false
+	caption.ZIndex = button.ZIndex + 2
 	return button
 end
 
@@ -456,7 +470,8 @@ shopCorner.Parent = shopButton
 local shopStroke = Instance.new("UIStroke")
 shopStroke.Color = Color3.fromRGB(255, 255, 255)
 shopStroke.Thickness = 3
-shopStroke.Thickness = 4
+shopStroke.Thickness = 2.5
+shopStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 shopStroke.Parent = shopButton
 polishSideButton(shopButton)
 
@@ -561,7 +576,8 @@ skillCorner.Parent = skillButton
 local skillStroke = Instance.new("UIStroke")
 skillStroke.Color = Color3.fromRGB(255, 255, 255)
 skillStroke.Thickness = 3
-skillStroke.Thickness = 4
+skillStroke.Thickness = 2.5
+skillStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 skillStroke.Parent = skillButton
 polishSideButton(skillButton)
 
@@ -692,7 +708,8 @@ local function sideButton(name, text, color, yOffset)
 	corner.Parent = button
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = Color3.fromRGB(255, 255, 255)
-	stroke.Thickness = 4
+	stroke.Thickness = 2.5
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = button
 	-- 0.0.31 gradien tebal + efek membal saat disentuh.
 	-- 0.0.40: TANPA UIGradient di TextButton (gradien mewarnai

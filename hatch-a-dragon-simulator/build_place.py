@@ -1900,7 +1900,7 @@ def rebuild034(ws):
     # Plaza checker krem-pink berpinggiran putih (spawn area).
     for ix in range(-5, 6):
         for iz in range(1, 7):  # 0.0.44 plaza mulai z=19, di luar pagar z=10
-            color = (250, 236, 210) if (ix + iz) % 2 == 0 else (248, 205, 224)
+            color = (250, 230, 195) if (ix + iz) % 2 == 0 else (246, 185, 215)
             ws.add(part(f"R34Tile{ix}_{iz}", (11, 0.3, 11),
                         (ix * 11, 0.55, iz * 11 + 8), color,
                         "SmoothPlastic", can_collide=False))
@@ -1942,7 +1942,7 @@ def rebuild034(ws):
     # Lantai farming kotak-kotak hijau muda.
     for ix in range(-6, 7):
         for iz in range(7):  # 0.0.44 lantai farming penuh z 10..-70
-            color = (185, 240, 185) if (ix + iz) % 2 == 0 else (160, 230, 170)
+            color = (150, 232, 160) if (ix + iz) % 2 == 0 else (118, 216, 143)
             ws.add(part(f"R34FarmTile{ix}_{iz}", (11, 0.28, 11),
                         (ix * 11, 0.42, 5 - iz * 11), color,
                         "SmoothPlastic", can_collide=False))
@@ -2011,6 +2011,67 @@ def ornaments035(ws):
                 (165, 125, 255))
 
 
+def nature046(ws):
+    """0.0.46 pohon/ornamen/rumput/lantai lebih maksimal per tema
+    (render blender-nature046): lantai checker Map 2 disamakan
+    Map 3-6, pohon besar tema 2 per map asimetris diagonal,
+    petak tanah/rumput datar + rumpun rumput tema di tepi plaza
+    (di luar pagar farming; farming tetap hanya minion).
+    Sedikit bentuk besar, ringan HP, tidak berlebihan."""
+    czs = {1: 0, 2: -200, 3: -400, 4: -600, 5: -800, 6: -1000}
+    # Lantai checker Map 2 (Frost) seperti Map 3-6.
+    for ix in range(-4, 5):
+        for iz in range(-5, 6):
+            color = (225, 246, 255) if (ix + iz) % 2 == 0 else (175, 225, 250)
+            ws.add(part(f"Tile2_{ix}_{iz}", (11, 0.24, 11),
+                        (ix * 11, 0.12, -200 + iz * 11), color,
+                        "SmoothPlastic", can_collide=False))
+    tree_key = {1: "orn1_tree_fruit", 2: "orn2_tree_ice",
+                3: "orn3_dead_tree", 4: "orn4_coral_pink",
+                5: "orn5_tree_cloud", 6: "orn6_star_tree"}
+    pine_key = {1: "orn1_pine", 2: "orn2_pine_snow",
+                3: "orn3_lava_rock_big", 4: "orn4_coral_orange",
+                5: "orn5_crystal_gold", 6: "orn6_crystal_purple"}
+    grass_key = {1: "orn1_grass", 2: "orn2_grass_ice",
+                 3: "orn3_mushroom_fire", 4: "orn4_seaweed_small",
+                 5: "orn5_cloud_pink", 6: "orn6_grass_purple"}
+    patch_col = {1: ((80, 205, 105), (255, 190, 220)),
+                 2: ((185, 232, 252), (255, 255, 255)),
+                 3: ((105, 72, 66), (255, 150, 80)),
+                 4: ((120, 225, 205), (255, 195, 215)),
+                 5: ((255, 232, 190), (255, 205, 230)),
+                 6: ((140, 112, 220), (255, 226, 150))}
+    for mid, cz in czs.items():
+        jx = (mid * 7) % 5 - 2
+        # Pohon besar tema: diagonal asimetris, tinggi 10-12.
+        ws.add(mesh_part(f"N46Tree{mid}_A", tree_key[mid],
+                         -76 + jx, cz + 66, 11.5,
+                         rot_y=(mid * 41) % 360))
+        ws.add(mesh_part(f"N46Tree{mid}_B", pine_key[mid],
+                         82 - jx, cz - 58, 10.0,
+                         rot_y=(mid * 67 + 30) % 360))
+        # Petak tanah/rumput datar tepi plaza (asimetris).
+        spots = [(-68, 30, 13), (70, 34, 11), (-58, 62, 10),
+                 (62, 64, 12), (-82, 46, 11), (82, 54, 10)]
+        for i, (dx, dz, d) in enumerate(spots):
+            x = dx + ((mid * 11 + i * 7) % 7) - 3
+            z = cz + dz + ((mid * 5 + i * 9) % 9) - 4
+            col = patch_col[mid][i % 2]
+            ws.add(part(f"N46Patch{mid}_{i}", (d, 0.22, d * 0.82),
+                        (x, 0.11, z), col, "SmoothPlastic", "Cylinder",
+                        can_collide=False))
+        # Rumpun rumput tema kecil di tepi plaza (luar farming).
+        tufts = [(-52, 24), (-64, 44), (54, 26), (68, 48),
+                 (-46, 58), (48, 60), (-72, 58), (74, 22)]
+        for i, (dx, dz) in enumerate(tufts):
+            x = dx + ((mid * 13 + i * 17) % 9) - 4
+            z = cz + dz + ((mid * 7 + i * 11) % 11) - 5
+            h = 1.5 + ((mid + i) % 3) * 0.35
+            ws.add(mesh_part(f"N46Grass{mid}_{i}", grass_key[mid],
+                             x, z, h, rot_y=(i * 47 + mid * 23) % 360,
+                             base_y=0.05))
+
+
 
 def build_workspace():
     ws = Item("Workspace", "Workspace", [
@@ -2028,7 +2089,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.44"))
+                "Hatch A Dragon Simulator\nVersi 0.0.46"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),
@@ -2275,6 +2336,7 @@ def build_workspace():
     rebuild034(ws)  # 0.0.34 rombak Map 1 referensi Pet Simulator
     ornaments035(ws)  # 0.0.35 ornamen tema per map (tugas D)
     props039(ws)  # 0.0.39 ornamen alam + mesin gold World 4
+    nature046(ws)  # 0.0.46 pohon/rumput/lantai maksimal per tema
     return ws
 
 
@@ -2347,7 +2409,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.44")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.46")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),
