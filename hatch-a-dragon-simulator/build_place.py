@@ -182,6 +182,14 @@ DRAGON39_BOUNDS = {}
 _p = ROOT / "blender-v0039-dragons" / "bounds.json"
 if _p.exists():
     DRAGON39_BOUNDS = json.loads(_p.read_text())
+# 0.0.43: God Limited/Exclusive rig lentur hidup semua map
+# (menggantikan mesh chibi 0.0.39 untuk 12 varian itu saja).
+_god_ids = ROOT / "blender-god-hidup-export" / "mesh_ids_god_hidup.json"
+if _god_ids.exists():
+    MESH_IDS.update(json.loads(_god_ids.read_text()))
+_god_bounds = ROOT / "blender-god-hidup-export" / "bounds.json"
+if _god_bounds.exists():
+    DRAGON39_BOUNDS.update(json.loads(_god_bounds.read_text()))
 PROP39_BOUNDS = {}
 _p = ROOT / "blender-v0039-props" / "bounds.json"
 if _p.exists():
@@ -628,28 +636,29 @@ def egg_stand(ws, prefix, x, z, egg_color, spot_color, sign_text,
     `prefix` tetap ada sebagai jangkar prompt hatch server."""
     is_gold = egg_color == (255, 205, 60)
     # Jangkar prompt (podium bawah, menyatu visual dengan mesh).
-    ws.add(part(prefix, (9.6, 1.5, 9.6), (x, 0.75, z),
+    ws.add(part(prefix, (7.2, 1.2, 7.2), (x, 0.6, z),
                 (150, 150, 165) if locked else (235, 165, 45),
                 "Metal", "Cylinder"))
+    # 0.0.43 proporsi diperkecil thd karakter (~5 stud): stand
+    # 14,6 -> 10,2 stud, telur 6,4 -> 3,6 stud (normal+gold).
     ws.add(mesh_part(prefix + "StallMesh",
                      "stand_gold" if is_gold else "stand_pink",
-                     x, z, MESH_BOUNDS["stand_gold" if is_gold
-                                       else "stand_pink"][1]))
+                     x, z, 10.2))
     # 0.0.39 telur mesh Blender 12 varian (biasa/gold per map,
     # termasuk podium mini + ornamen tema + mahkota gold).
     _m = re.search(r"(\d)$", prefix)
     _map = int(_m.group(1)) if _m else 1
     _key = f"{'egggold' if is_gold else 'egg'}{_map}"
     if _key in MESH_IDS:
-        ws.add(mesh_part(prefix + "EggMesh", _key, x, z, 6.4,
-                         base_y=1.1))
+        ws.add(mesh_part(prefix + "EggMesh", _key, x, z, 3.6,
+                         base_y=0.9))
     else:
-        ws.add(part(prefix + "Egg", (3.7, 4.7, 3.7), (x, 4.65, z),
+        ws.add(part(prefix + "Egg", (2.1, 2.7, 2.1), (x, 2.6, z),
                     (255, 205, 60) if is_gold else egg_color,
                     "Metal" if is_gold else "SmoothPlastic", "Ball",
                     can_collide=False))
     # Sorot cahaya lembut ke atas (penanda stand dari jauh).
-    ws.add(part(prefix + "Beam", (2.0, 11, 2.0), (x, 17.5, z),
+    ws.add(part(prefix + "Beam", (1.4, 7, 1.4), (x, 12.2, z),
                 (255, 215, 80) if is_gold else (255, 140, 210),
                 "Neon", "Cylinder", can_collide=False, transparency=0.88))
     # Papan persen drop LENGKAP (rarity terlindungi pemilik, persis
@@ -680,10 +689,10 @@ def egg_stand(ws, prefix, x, z, egg_color, spot_color, sign_text,
         p_bool("AlwaysOnTop", False),
         p_float("MaxDistance", 95),
     ], [drop_panel])
-    ws.add(part(prefix + "DropBoard", (9, 3.0, 0.5), (x, 14.6, z + 5.4),
+    ws.add(part(prefix + "DropBoard", (7, 2.4, 0.5), (x, 10.6, z + 4.2),
                 (52, 34, 110), "SmoothPlastic", transparency=1,
                 can_collide=False, children=[drop_gui]))
-    ws.children.extend(sign(prefix + "Sign", (x, 2.6, z + 7.4), sign_text,
+    ws.children.extend(sign(prefix + "Sign", (x, 2.3, z + 5.6), sign_text,
                             board=(90, 90, 110) if locked else (236, 64, 170)))
 
 
@@ -2050,7 +2059,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.42"))
+                "Hatch A Dragon Simulator\nVersi 0.0.43"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),
