@@ -1,0 +1,12 @@
+saved: /home/hatch/workspace/roblox/hatch-a-dragon-simulator/ai-team/review-0.0.33-openrouter.md
+**Verdict: LAYAK PRIVATE PUBLISH** (Visual rebuild aman selama logika server `Rarity/Drop/God` benar-benar *read-only* & tidak terekspos ke client).
+
+**Risiko Maksimal (8 Baris):**
+1. **Client Desync:** Visual hatch baru (VFX/UI/Tween) gagal sinkron `ReplicatedFirst` -> `Workspace` causing ghost dragons (client ada, server tidak).
+2. **Memory Leak:** `ParticleEmitter`/`Trail`/`Beam` pool tidak `Destroy()`/`Recycle` saat hatch cepat/spam -> OOM mobile < 5 menit.
+3. **Remote Spam Exploit:** `RemoteEvent:FireServer("Hatch")` tidak punya **server-side cooldown/debounce** + rate-limit (exploit auto-hatch 0 detik).
+4. **Visual Validation Bypass:** Client memanipulasi `DragonModel` (size/color/mesh) sebelum `Parent` ke `Workspace` -> visual cheat (God dragon visual only).
+5. **Asset Preload Fail:** `ContentProvider:PreloadAsync` aset visual baru (model/texture VFX) hilang/timeout -> pink mesh/invisible dragon first hatch.
+6. **UI State Race:** `HatchGui` update `RarityLabel` sebelum server reply `OnClientEvent` -> UI stuck "Common" padahal "God" (desync state).
+7. **Physics Lag:** `AssemblyLinearVelocity`/`AlignOrientation` pada visual dragon baru tidak `Anchored`/`Massless` benar -> server physics cost spike 200%+.
+8. **DataStore Corruption:** Visual rebuild menyentuh `PlayerData.EquippedVisuals` tanpa `UpdateAsync` + `Retry` -> wipe inventory saat publish privat crash.

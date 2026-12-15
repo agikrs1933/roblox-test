@@ -74,7 +74,7 @@ missionLabel.TextWrapped = true
 reveal.ZIndex = 20
 local versionLabel = topBar:FindFirstChild("VersionLabel")
 if versionLabel then
-	versionLabel.Text = "v0.0.32"
+	versionLabel.Text = "v0.0.33"
 end
 
 -- 0.0.19 indikator session lock: hijau = data terkunci aman di
@@ -126,7 +126,7 @@ local function polishSideButton(button)
 	gradient.Parent = button
 	local baseSize, basePos = button.Size, button.Position
 	button.MouseButton1Down:Connect(function()
-		TweenService:Create(button, TweenInfo.new(0.09, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.new(0, 54, 0, 54), Position = UDim2.new(1, -66, 0.5, basePos.Y.Offset + 4) }):Play()
+		TweenService:Create(button, TweenInfo.new(0.09, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.new(0, 118, 0, 42), Position = UDim2.new(1, -131, 0.5, basePos.Y.Offset + 2) }):Play()
 	end)
 	button.MouseButton1Up:Connect(function()
 		TweenService:Create(button, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = baseSize, Position = basePos }):Play()
@@ -134,6 +134,8 @@ local function polishSideButton(button)
 end
 
 local function addButtonCaption(button, text)
+	button.Text = text -- 0.0.33 pill target: label di dalam tombol
+	if true then return button end
 	local caption = Instance.new("TextLabel")
 	caption.Name = "Caption"
 	caption.AnchorPoint = Vector2.new(0.5, 0)
@@ -276,19 +278,19 @@ end
 local shopRemote = ReplicatedStorage:WaitForChild("GemShop")
 local shopButton = Instance.new("TextButton")
 shopButton.Name = "ShopButton"
-shopButton.Size = UDim2.new(0, 62, 0, 62)
-shopButton.Position = UDim2.new(1, -70, 0.5, -42)
-shopButton.BackgroundColor3 = Color3.fromRGB(140, 70, 220)
+shopButton.Size = UDim2.new(0, 128, 0, 46)
+shopButton.Position = UDim2.new(1, -136, 0.5, -46)
+shopButton.BackgroundColor3 = Color3.fromRGB(250, 150, 45)
 shopButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 shopButton.Font = Enum.Font.FredokaOne
 shopButton.TextSize = 15
-shopButton.Text = "◆"
+shopButton.Text = "Toko"
 addButtonCaption(shopButton, "Toko")
 shopButton.TextWrapped = true
 shopButton.ZIndex = 10
 shopButton.Parent = gui
 local shopCorner = Instance.new("UICorner")
-shopCorner.CornerRadius = UDim.new(0, 20)
+shopCorner.CornerRadius = UDim.new(0, 23)
 shopCorner.Parent = shopButton
 local shopStroke = Instance.new("UIStroke")
 shopStroke.Color = Color3.fromRGB(255, 255, 255)
@@ -300,7 +302,7 @@ polishSideButton(shopButton)
 local shopPanel = Instance.new("Frame")
 shopPanel.Name = "ShopPanel"
 shopPanel.Size = UDim2.new(0, 238, 0, 282)
-shopPanel.Position = UDim2.new(1, -246, 1, -332)
+shopPanel.Position = UDim2.new(1, -384, 1, -332)
 shopPanel.BackgroundColor3 = Color3.fromRGB(38, 42, 74)
 shopPanel.BackgroundTransparency = 0.08
 shopPanel.Visible = false
@@ -379,19 +381,19 @@ refreshStock()
 local skillRemote = ReplicatedStorage:WaitForChild("SkillTree")
 local skillButton = Instance.new("TextButton")
 skillButton.Name = "SkillButton"
-skillButton.Size = UDim2.new(0, 62, 0, 62)
-skillButton.Position = UDim2.new(1, -70, 0.5, 28)
-skillButton.BackgroundColor3 = Color3.fromRGB(30, 170, 160)
+skillButton.Size = UDim2.new(0, 128, 0, 46)
+skillButton.Position = UDim2.new(1, -136, 0.5, 6)
+skillButton.BackgroundColor3 = Color3.fromRGB(55, 150, 250)
 skillButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 skillButton.Font = Enum.Font.FredokaOne
 skillButton.TextSize = 15
-skillButton.Text = "★"
+skillButton.Text = "Skill"
 addButtonCaption(skillButton, "Skill")
 skillButton.TextWrapped = true
 skillButton.ZIndex = 10
 skillButton.Parent = gui
 local skillCorner = Instance.new("UICorner")
-skillCorner.CornerRadius = UDim.new(0, 20)
+skillCorner.CornerRadius = UDim.new(0, 23)
 skillCorner.Parent = skillButton
 local skillStroke = Instance.new("UIStroke")
 skillStroke.Color = Color3.fromRGB(255, 255, 255)
@@ -403,7 +405,7 @@ polishSideButton(skillButton)
 local skillPanel = Instance.new("Frame")
 skillPanel.Name = "SkillPanel"
 skillPanel.Size = UDim2.new(0, 254, 0, 352)
-skillPanel.Position = UDim2.new(1, -262, 1, -402)
+skillPanel.Position = UDim2.new(1, -400, 1, -402)
 skillPanel.BackgroundColor3 = Color3.fromRGB(30, 44, 66)
 skillPanel.BackgroundTransparency = 0.08
 skillPanel.Visible = false
@@ -505,18 +507,18 @@ local rebirthRemote = ReplicatedStorage:WaitForChild("RequestRebirth")
 local function sideButton(name, text, color, yOffset)
 	local button = Instance.new("TextButton")
 	button.Name = name
-	button.Size = UDim2.new(0, 62, 0, 62)
-	button.Position = UDim2.new(1, -70, 0.5, yOffset)
+	button.Size = UDim2.new(0, 128, 0, 46)
+	button.Position = UDim2.new(1, -136, 0.5, yOffset)
 	button.BackgroundColor3 = color
 	button.TextColor3 = Color3.fromRGB(255, 255, 255)
 	button.Font = Enum.Font.FredokaOne
-	button.TextSize = 14
+	button.TextSize = 20
 	button.TextWrapped = true
 	button.Text = text
 	button.ZIndex = 10
 	button.Parent = gui
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 20)
+	corner.CornerRadius = UDim.new(0, 23)
 	corner.Parent = button
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = Color3.fromRGB(255, 255, 255)
@@ -532,7 +534,7 @@ local function sideButton(name, text, color, yOffset)
 	gradient.Parent = button
 	local baseSize, basePos = button.Size, button.Position
 	button.MouseButton1Down:Connect(function()
-		TweenService:Create(button, TweenInfo.new(0.09, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.new(0, 54, 0, 54), Position = UDim2.new(1, -66, 0.5, basePos.Y.Offset + 4) }):Play()
+		TweenService:Create(button, TweenInfo.new(0.09, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.new(0, 118, 0, 42), Position = UDim2.new(1, -131, 0.5, basePos.Y.Offset + 2) }):Play()
 	end)
 	button.MouseButton1Up:Connect(function()
 		TweenService:Create(button, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = baseSize, Position = basePos }):Play()
@@ -544,7 +546,7 @@ local function sidePanel(name, height)
 	local panel = Instance.new("Frame")
 	panel.Name = name
 	panel.Size = UDim2.new(0, 254, 0, height)
-	panel.Position = UDim2.new(1, -262, 0.5, -height / 2)
+	panel.Position = UDim2.new(1, -400, 0.5, -height / 2)
 	panel.BackgroundColor3 = Color3.fromRGB(32, 40, 72)
 	panel.BackgroundTransparency = 0.08
 	panel.Visible = false
@@ -568,14 +570,14 @@ local function panelTitle(panel, text)
 	return title
 end
 
-local dragonButton = sideButton("DragonButton", "🐲",
-	Color3.fromRGB(50, 180, 90), -182)
+local dragonButton = sideButton("DragonButton", "Naga",
+	Color3.fromRGB(165, 85, 245), -150)
 addButtonCaption(dragonButton, "Naga")
-local eggButton = sideButton("EggButton", "🥚",
-	Color3.fromRGB(240, 130, 180), -112)
+local eggButton = sideButton("EggButton", "Telur",
+	Color3.fromRGB(35, 185, 235), -98)
 addButtonCaption(eggButton, "Telur")
-local rebirthButton = sideButton("RebirthButton", "♻",
-	Color3.fromRGB(240, 170, 40), 98)
+local rebirthButton = sideButton("RebirthButton", "Rebirth",
+	Color3.fromRGB(245, 85, 120), 58)
 addButtonCaption(rebirthButton, "Rebirth")
 
 local dragonPanel = sidePanel("DragonPanel", 360)

@@ -169,13 +169,13 @@ MESH_BOUNDS = {
     "lavarock": (6.3, 6.3, 5.8),
     "coral": (5.4, 6.12, 4.75),
     "cloud": (7.5, 6.31, 3.95),
-    "minion": (4.17, 5.23, 4.11),
-    "minion_elite": (4.17, 5.82, 4.11),
+    "minion": (2.749, 3.137, 1.79),
+    "minion_elite": (3.079, 3.514, 2.05),
     # 0.0.23 naga chibi imut: lebar x tinggi x panjang (bounds GLB)
-    "dragon": (2.6, 3.5, 3.428),
-    "dragon1": (2.6, 3.5, 3.428), "dragon2": (2.6, 3.54, 3.428),
-    "dragon3": (2.6, 3.4, 3.428), "dragon4": (2.6, 3.344, 3.428),
-    "dragon5": (2.6, 3.37, 3.428), "dragon6": (2.6, 3.037, 3.428),
+    "dragon": (3.867, 3.693, 3.577),
+    "dragon1": (3.867, 3.693, 3.577), "dragon2": (4.067, 3.72, 3.577),
+    "dragon3": (4.267, 3.581, 3.577), "dragon4": (4.467, 3.497, 3.577),
+    "dragon5": (4.667, 3.525, 3.577), "dragon6": (4.867, 3.45, 3.577),
 }
 
 
@@ -439,7 +439,7 @@ def egg_stand(ws, prefix, x, z, egg_color, spot_color, sign_text,
     podium: cangkang lonjong, bintik tema, pita tengah, sarang ring.
     Telur gold = emas metalik + pita neon + mahkota kecil, beda jelas
     dari telur biasa pastel berbintik. Bukan mangkuk terbalik."""
-    podium_color = (150, 150, 165) if locked else (124, 77, 255)
+    podium_color = (150, 150, 165) if locked else (255, 190, 55)
     is_gold = egg_color == (255, 205, 60)
     ws.add(part(prefix, (7.5, 1.4, 7.5), (x, 0.7, z), podium_color,
                 "SmoothPlastic", "Cylinder"))
@@ -490,15 +490,42 @@ def egg_stand(ws, prefix, x, z, egg_color, spot_color, sign_text,
     # 0.0.31 stand etalase: cincin emas/neon melingkar, sorot cahaya
     # ke atas, papan persen drop terbaca (rarity terlindungi pemilik).
     ring_color = (255, 215, 80) if is_gold else (255, 140, 210)
-    for i in range(6):
-        ang = i / 6 * 6.28318
-        ws.add(part(f"{prefix}GoldRing{i}", (1.15, 0.55, 1.15),
-                    (x + 4.35 * math.cos(ang), 1.05,
-                     z + 4.35 * math.sin(ang)), ring_color, "Neon",
-                    "Ball", can_collide=False))
-    ws.add(part(prefix + "Beam", (2.6, 13, 2.6), (x, 10.5, z),
+    # 0.0.33 stall target: podium emas bertingkat, tiang emas,
+    # kanopi bergaris pink/putih (gold: emas/putih), peti telur mini.
+    ws.add(part(prefix + "GoldTier", (9.6, 0.8, 9.6), (x, 0.4, z),
+                (235, 165, 45), "Metal", "Cylinder", can_collide=False))
+    ws.add(part(prefix + "GoldTier2", (8.4, 0.7, 8.4), (x, 1.05, z),
+                (255, 205, 80), "Metal", "Cylinder", can_collide=False))
+    for px in (-5.2, 5.2):
+        for pz in (-5.2, 5.2):
+            ws.add(part(f"{prefix}StallPost{px}_{pz}", (0.6, 10.5, 0.6),
+                        (x + px, 5.25, z + pz), (220, 160, 50), "Metal",
+                        "Cylinder", can_collide=False))
+            ws.add(part(f"{prefix}StallBall{px}_{pz}", (1.1, 1.1, 1.1),
+                        (x + px, 10.8, z + pz), ring_color, "Neon",
+                        "Ball", can_collide=False))
+    canopy_a = (255, 205, 80) if is_gold else (255, 130, 190)
+    for j in range(6):
+        col = canopy_a if j % 2 == 0 else (255, 250, 245)
+        ws.add(part(f"{prefix}Canopy{j}", (2.1, 0.6, 12.4),
+                    (x - 5.25 + j * 2.1, 11.2 - abs(j - 2.5) * 0.35, z),
+                    col, "SmoothPlastic", can_collide=False,
+                    rot=(0, 0, 10 if j < 3 else -10)))
+    ws.add(part(prefix + "CanopyRidge", (1.4, 1.4, 12.8), (x, 12.1, z),
+                (255, 220, 90), "Neon", "Cylinder", can_collide=False,
+                rot=(90, 0, 0)))
+    for i, dx in enumerate((-7.6, 7.6)):
+        ws.add(part(f"{prefix}Crate{i}", (3.2, 2.2, 3.2),
+                    (x + dx, 1.1, z + 3.4), (180, 125, 75), "Wood",
+                    can_collide=False))
+        ws.add(part(f"{prefix}MiniEgg{i}", (1.7, 2.2, 1.7),
+                    (x + dx, 3.3, z + 3.4),
+                    (255, 205, 60) if is_gold else egg_color,
+                    "Metal" if is_gold else "SmoothPlastic", "Ball",
+                    can_collide=False))
+    ws.add(part(prefix + "Beam", (2.2, 12, 2.2), (x, 16, z),
                 ring_color, "Neon", "Cylinder", can_collide=False,
-                transparency=0.78))
+                transparency=0.85))
     drop_label = Item("TextLabel", "DropText", [
         p_udim2("Size", 1, 0, 1, 0),
         p_float("BackgroundTransparency", 1),
@@ -520,7 +547,7 @@ def egg_stand(ws, prefix, x, z, egg_color, spot_color, sign_text,
         p_bool("AlwaysOnTop", False),
         p_float("MaxDistance", 70),
     ], [drop_panel])
-    ws.add(part(prefix + "DropBoard", (7, 2.2, 0.5), (x, 8.6, z + 4.9),
+    ws.add(part(prefix + "DropBoard", (7, 2.2, 0.5), (x, 13.6, z + 4.9),
                 (70, 45, 140), "SmoothPlastic", transparency=1,
                 can_collide=False, children=[drop_gui]))
     ws.children.extend(sign(prefix + "Sign", (x, 2.6, z + 6.2), sign_text,
@@ -1591,6 +1618,213 @@ def grand031(ws):
                                 board=accent))
 
 
+def rebuild033(ws):
+    """0.0.33 BANGUN ULANG VISUAL TOTAL sesuai render target disetujui
+    pemilik: plaza radial mint-pink, patung naga emas pusat, gerbang
+    portal pusaran bergembok, pohon chunky pastel, bunga raksasa,
+    pagar putih, jalur krem. Fondasi visual lama (design/patch2/
+    clean026/concept030/grand031/progression032/mesh props lama)
+    diganti total; gameplay/pad/stand tetap. Bentuk besar sedikit,
+    ringan HP lambat."""
+    themes = [
+        (1, 0, (140, 235, 205), (255, 190, 220), (255, 120, 185),
+         (95, 215, 130), (255, 170, 210), "Dragon Meadow"),
+        (2, -200, (190, 235, 255), (255, 255, 255), (90, 190, 245),
+         (150, 220, 235), (255, 255, 255), "Frost Dragon Peaks"),
+        (3, -400, (255, 205, 160), (255, 150, 110), (245, 95, 45),
+         (120, 80, 75), (255, 190, 90), "Crimson Inferno"),
+        (4, -600, (170, 240, 235), (255, 235, 200), (60, 190, 230),
+         (90, 210, 190), (255, 150, 185), "Abyssal Tides"),
+        (5, -800, (255, 240, 205), (255, 205, 230), (250, 190, 70),
+         (255, 255, 255), (255, 170, 215), "Skyward Horizons"),
+        (6, -1000, (190, 165, 255), (130, 105, 220), (175, 120, 255),
+         (110, 90, 190), (255, 220, 130), "Stellar Nexus"),
+    ]
+    for mid, cz, plaza_a, plaza_b, accent, leaf, blossom, name in themes:
+        pz = cz + 38
+        # Plaza radial: 16 irisan mint/pink bergantian (target).
+        for i in range(16):
+            ang = i / 16 * 6.28318
+            col = plaza_a if i % 2 == 0 else plaza_b
+            ws.add(part(f"R33Wedge{mid}_{i}", (13.5, 0.4, 36),
+                        (17.5 * math.sin(ang), 0.42,
+                         pz + 17.5 * math.cos(ang)), col,
+                        "SmoothPlastic", can_collide=False,
+                        rot=(0, math.degrees(ang), 0)))
+        ws.add(part(f"R33PlazaRim{mid}", (74, 0.35, 74), (0, 0.22, pz),
+                    (255, 255, 255), "SmoothPlastic", "Cylinder",
+                    can_collide=False))
+        # Patung naga EMAS pusat di podium bertingkat berpermata.
+        ws.add(part(f"R33StatueTier{mid}", (17, 1.0, 17), (0, 0.9, pz),
+                    (245, 235, 215), "SmoothPlastic", "Cylinder"))
+        ws.add(part(f"R33StatueGold{mid}", (13.5, 1.1, 13.5),
+                    (0, 1.9, pz), (255, 200, 70), "Metal", "Cylinder",
+                    can_collide=False))
+        ws.add(part(f"R33StatueTop{mid}", (10.5, 0.9, 10.5),
+                    (0, 2.85, pz), (255, 250, 240), "SmoothPlastic",
+                    "Cylinder", can_collide=False))
+        for i in range(8):
+            ang = i / 8 * 6.28318
+            ws.add(part(f"R33StatueGem{mid}_{i}", (1.15, 1.15, 1.15),
+                        (6.1 * math.cos(ang), 2.5, pz + 6.1 * math.sin(ang)),
+                        accent if i % 2 == 0 else (120, 240, 200),
+                        "Neon", "Ball", can_collide=False))
+        statue = mesh_part(f"R33Statue{mid}", f"dragon{mid}", 0, pz, 8.5,
+                           rot_y=180, base_y=3.3)
+        for prop in statue.props:
+            pass
+        statue.props = [p_color("Color", (255, 205, 80))
+                        if '"Color"' in p else p for p in statue.props]
+        statue.props = [p_token("Material", MATERIAL["Metal"])
+                        if '"Material"' in p else p for p in statue.props]
+        ws.add(statue)
+        ws.children.extend(sign(f"R33PlazaSign{mid}", (0, 3.4, pz + 15),
+                                f"Map {mid}\n{name}", board=accent))
+        # Jalur krem lebar plaza -> farming -> gerbang, tepi aksen.
+        ws.add(part(f"R33Path{mid}", (14, 0.35, 104), (0, 0.38, cz - 8),
+                    (250, 238, 210), "SmoothPlastic", can_collide=False))
+        for side in (-1, 1):
+            ws.add(part(f"R33PathEdge{mid}_{side}", (1.1, 0.55, 104),
+                        (7.4 * side, 0.45, cz - 8), accent, "Neon",
+                        can_collide=False))
+        for i, z in enumerate([cz + 22, cz + 8, cz - 12, cz - 38, cz - 52]):
+            for side in (-1, 1):
+                ws.add(part(f"R33Chevron{mid}_{i}_{side}", (3.4, 0.4, 1.2),
+                            (side * 1.5, 0.62, z), accent, "Neon",
+                            can_collide=False, rot=(0, side * 38, 0)))
+        # Pohon chunky pastel + bunga raksasa + semak bulat tepi plaza.
+        for i, (x, z, s) in enumerate([(-58, cz + 58, 1.25),
+                                       (58, cz + 58, 1.25),
+                                       (-66, cz + 18, 1.0),
+                                       (66, cz + 18, 1.0),
+                                       (-58, cz - 18, 0.9),
+                                       (58, cz - 18, 0.9)]):
+            ws.add(part(f"R33Trunk{mid}_{i}", (2.4 * s, 8 * s, 2.4 * s),
+                        (x, 4 * s, z), (165, 110, 75), "Wood",
+                        "Cylinder", can_collide=False))
+            for j, (dx, dy, r) in enumerate([(0, 10.5, 6.2),
+                                             (-4, 8.6, 4.6),
+                                             (4, 8.8, 4.9)]):
+                col = blossom if (i + j) % 3 == 2 else leaf
+                ws.add(part(f"R33Canopy{mid}_{i}_{j}",
+                            (r * 2 * s, r * 1.55 * s, r * 2 * s),
+                            (x + dx * s, dy * s, z), col,
+                            "SmoothPlastic", "Ball", can_collide=False))
+        for i, (x, z) in enumerate([(-44, cz + 62), (44, cz + 62),
+                                    (-48, cz - 2), (48, cz - 2)]):
+            ws.add(part(f"R33FlowerStem{mid}_{i}", (0.7, 5.5, 0.7),
+                        (x, 2.75, z), (80, 190, 100), "SmoothPlastic",
+                        "Cylinder", can_collide=False))
+            for j in range(5):
+                ang = j / 5 * 6.28318
+                ws.add(part(f"R33Petal{mid}_{i}_{j}", (3.0, 1.1, 3.0),
+                            (x + 2.2 * math.cos(ang), 6.0,
+                             z + 2.2 * math.sin(ang)), blossom,
+                            "SmoothPlastic", "Ball", can_collide=False))
+            ws.add(part(f"R33FlowerCore{mid}_{i}", (2.2, 1.6, 2.2),
+                        (x, 6.5, z), (255, 225, 100), "Neon", "Ball",
+                        can_collide=False))
+        # Rumah/stall pastel kecil pengapit plaza (target).
+        for side in (-1, 1):
+            hx2, hz2 = 52 * side, cz + 40
+            ws.add(part(f"R33House{mid}_{side}", (13, 8.5, 11),
+                        (hx2, 4.25, hz2), (255, 248, 238),
+                        "SmoothPlastic", can_collide=False))
+            ws.add(part(f"R33HouseRoof{mid}_{side}", (15.5, 4.5, 13),
+                        (hx2, 10.6, hz2), accent, "SmoothPlastic",
+                        "Cylinder", can_collide=False))
+            ws.add(part(f"R33HouseDoor{mid}_{side}", (3.2, 5.6, 0.6),
+                        (hx2 - 3 * side, 2.8, hz2 + 5.8),
+                        (150, 95, 60), "Wood", can_collide=False))
+            ws.add(part(f"R33HouseWin{mid}_{side}", (3.4, 3.4, 0.6),
+                        (hx2 + 3.2 * side, 5.2, hz2 + 5.8),
+                        (255, 240, 175), "Neon", can_collide=False))
+    # Gerbang portal PUSARAN bergembok antar map (target).
+    gates = [(1, -80, "30.000", (175, 120, 255), (90, 225, 215)),
+             (2, -266, "120.000", (90, 190, 245), (255, 170, 215)),
+             (3, -466, "480.000", (245, 110, 60), (255, 210, 90)),
+             (4, -666, "1.920.000", (70, 200, 235), (255, 150, 190)),
+             (5, -866, "7.680.000", (250, 195, 80), (190, 150, 255))]
+    for mid, gz, price, accent, swirl in gates:
+        for side in (-1, 1):
+            ws.add(part(f"R33GatePillar{mid}_{side}", (7.5, 27, 7.5),
+                        (16 * side, 13.5, gz), (245, 240, 232),
+                        "SmoothPlastic", "Cylinder"))
+            ws.add(part(f"R33GateGold{mid}_{side}", (8.6, 2.2, 8.6),
+                        (16 * side, 24, gz), (255, 200, 70), "Metal",
+                        "Cylinder", can_collide=False))
+            ws.add(part(f"R33GateGem{mid}_{side}", (3.4, 4.6, 3.4),
+                        (16 * side, 29.5, gz), accent, "Neon", "Wedge",
+                        can_collide=False, rot=(0, 45, 0)))
+            ws.add(part(f"R33GateBase{mid}_{side}", (10, 2.4, 10),
+                        (16 * side, 1.2, gz), (255, 200, 70), "Metal",
+                        "Cylinder", can_collide=False))
+        for i in range(7):
+            t = i / 6
+            ang = math.pi * t
+            ws.add(part(f"R33GateArch{mid}_{i}", (6.2, 5.0, 5.2),
+                        (math.cos(ang) * 16, 26 + math.sin(ang) * 7.5, gz),
+                        accent if i % 2 == 0 else (255, 205, 80),
+                        "Metal" if i % 2 else "SmoothPlastic",
+                        can_collide=False,
+                        rot=(0, 0, math.degrees(ang) - 90)))
+        # Pusaran: cakram konsentris + spiral bola neon.
+        for i, (d, col, tr) in enumerate([(25, accent, 0.35),
+                                          (19, swirl, 0.30),
+                                          (13, (255, 190, 225), 0.25),
+                                          (7.5, (255, 255, 255), 0.15)]):
+            ws.add(part(f"R33Portal{mid}_{i}", (0.8, d, d),
+                        (0, 13, gz - i * 0.35), col, "Neon", "Cylinder",
+                        can_collide=False, transparency=tr,
+                        rot=(0, 0, 90)))
+        for i in range(10):
+            ang = i / 10 * 6.28318 * 1.6
+            r = 10.5 - i * 0.85
+            ws.add(part(f"R33Swirl{mid}_{i}", (1.5, 1.5, 1.5),
+                        (r * math.cos(ang), 13 + r * math.sin(ang),
+                         gz + 0.8), (255, 255, 255), "Neon", "Ball",
+                        can_collide=False, transparency=0.2))
+        # Gembok emas besar + rantai (target).
+        ws.add(part(f"R33Lock{mid}", (6.4, 7.2, 1.6), (0, 13, gz + 1.6),
+                    (255, 200, 70), "Metal", can_collide=False))
+        ws.add(part(f"R33LockHole{mid}", (1.7, 2.6, 0.8),
+                    (0, 12.6, gz + 2.6), (90, 60, 20), "SmoothPlastic",
+                    "Ball", can_collide=False))
+        for i in range(7):
+            ang = math.pi * i / 6
+            ws.add(part(f"R33Shackle{mid}_{i}", (1.15, 1.15, 1.15),
+                        (3.4 * math.cos(ang), 16.6 + 3.2 * math.sin(ang),
+                         gz + 1.6), (190, 195, 210), "Metal", "Ball",
+                        can_collide=False))
+        for side in (-1, 1):
+            for i in range(4):
+                ws.add(part(f"R33Chain{mid}_{side}_{i}", (1.05, 1.05, 1.05),
+                            (side * (5.2 + i * 2.6), 15.4 - i * 0.5,
+                             gz + 1.4), (160, 165, 185), "Metal", "Ball",
+                            can_collide=False))
+        ws.children.extend(sign(f"R33GateSign{mid}", (0, 4.4, gz + 8),
+                                f"Map {mid + 1}\n{price} Gold",
+                                board=accent))
+    # World Home: plaza radial ungu-pink + patung + pohon chunky.
+    hx = 260
+    for i in range(16):
+        ang = i / 16 * 6.28318
+        col = (205, 180, 255) if i % 2 == 0 else (255, 195, 225)
+        ws.add(part(f"R33HomeWedge{i}", (13.5, 0.4, 36),
+                    (hx + 17.5 * math.sin(ang), 0.42,
+                     24 + 17.5 * math.cos(ang)), col, "SmoothPlastic",
+                    can_collide=False, rot=(0, math.degrees(ang), 0)))
+    ws.add(part("R33HomeStatueGold", (13.5, 1.1, 13.5), (hx, 1.4, 24),
+                (255, 200, 70), "Metal", "Cylinder", can_collide=False))
+    home_statue = mesh_part("R33HomeStatue", "dragon6", hx, 24, 8.5,
+                            rot_y=180, base_y=2.0)
+    home_statue.props = [p_color("Color", (255, 205, 80))
+                         if '"Color"' in p else p
+                         for p in home_statue.props]
+    ws.add(home_statue)
+
+
+
 def build_workspace():
     ws = Item("Workspace", "Workspace", [
         p_bool("StreamingEnabled", True),
@@ -1607,7 +1841,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.32"))
+                "Hatch A Dragon Simulator\nVersi 0.0.33"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),
@@ -1851,13 +2085,7 @@ def build_workspace():
             board=(140, 70, 220)))
 
     extra_maps(ws)
-    design(ws)
-    patch2_visuals(ws)
-    clean026(ws)  # 0.0.26: patch9 blob dihapus
-    concept030(ws)  # 0.0.30: ornamen tema realistis terkonsep
-    grand031(ws)  # 0.0.31: update besar plaza/patung/gerbang portal
-    progression032(ws)  # 0.0.32: panah progresi + info plaza
-    place_mesh_props(ws)
+    rebuild033(ws)  # 0.0.33 bangun ulang visual total render target
     return ws
 
 
@@ -1930,7 +2158,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.32")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.33")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),
@@ -1980,10 +2208,10 @@ def script_item(class_name, name, source_path):
 
 def build_place():
     lighting = Item("Lighting", "Lighting", [
-        p_color("Ambient", (120, 130, 155)),
-        p_color("OutdoorAmbient", (140, 150, 175)),
-        p_float("Brightness", 1.22),
-        p_float("ClockTime", 14.2),
+        p_color("Ambient", (150, 160, 180)),
+        p_color("OutdoorAmbient", (175, 185, 205)),
+        p_float("Brightness", 1.32),
+        p_float("ClockTime", 13.4),
         p_float("GeographicLatitude", 0),
         p_float("EnvironmentDiffuseScale", 0.6),
         p_float("EnvironmentSpecularScale", 0.6),
@@ -2005,8 +2233,8 @@ def build_place():
         ]),
         Item("ColorCorrectionEffect", "ColorCorrection", [
             p_float("Brightness", 0.03),
-            p_float("Contrast", 0.07),
-            p_float("Saturation", 0.24),
+            p_float("Contrast", 0.10),
+            p_float("Saturation", 0.34),
         ]),
         Item("SunRaysEffect", "SunRays", [
             p_float("Intensity", 0.07),

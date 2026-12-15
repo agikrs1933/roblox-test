@@ -1,0 +1,7 @@
+**Review Patch 0.0.33**  
+1. `build_place.py` fungsi `rebuild033` terstruktur, namun penggunaan `for i in range(-5,6)` pada radial bisa memicu indeks out‑of‑range jika dimensi plaza berubah.  
+2. `HudClient` pill UI menambahkan elemen interaktif, tapi tidak ada debounce, sehingga klik cepat dapat menghasilkan spam state.  
+3. `MainServer` overlay “mata besar” menampilkan overlay fullscreen; pastikan `Camera.FieldOfView` diset ulang setelah overlay hilang agar tidak mengganggu gameplay.  
+4. **Keamanan**: tidak ada sanitasi input pada portal/stall coordinates → potensi overflow jika data korup.  
+5. **Rekomendasi**: tambahkan batasan `min`/`max` pada `rebuild033` dan debounce pada UI; periksa memori setelah overlay.  
+6. **Kesimpulan**: Layak publish privat, tetapi perhatikan risiko overflow dan UI spamming sebelum rilis publik.

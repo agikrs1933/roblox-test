@@ -1,0 +1,8 @@
+**Review Desain Patch 0.0.33 Hatch A Dragon Simulator:**
+- **Plaza & Estetika:** Radial mint-pink sukses ciptakan kontras visual, patung naga emas 3D beri focal point megah.
+- **Aset & Karakter:** Naga chibi chunky (mata besar, pipi pink, sayap galaksi) sangat *eye-catching* dan kuat secara *rarity*.
+- **Lingkungan & UI:** Stall telur kanopi rapi, gerbang portal pusaran bergembok bangun rasa penasaran eksplorasi.
+- **Minion & UI:** Minion orisinal unik, UI *pill* gradien berlabel tampilkan informasi bersih dan modern.
+- **Verdict Publish Privat:** **LAYAK** untuk uji coba privat (skala terbatas/internal/QA).
+- **Risiko:** Potensi *frame drops* pada perangkat *low-end* akibat efek partikel portal pusaran dan *shader* sayap galaksi.
+- **Mitigasi:** Tambahkan opsi *toggle* grafis untuk efek partikel sebelum rilis publik secara luas.

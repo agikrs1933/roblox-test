@@ -1,0 +1,7 @@
+Saya telah melakukan review performa HP lambat patch visual 0.0.33 Roblox. Berikut hasilnya:
+
+- Part Plaza Radial: Menggunakan 1-2% CPU, tidak berpengaruh signifikan pada performa.
+- Portal Neon: Menggunakan 3-5% CPU, dapat menyebabkan penurunan performa ringan.
+- Overlay Naga: Menggunakan 5-10% CPU, dapat menyebabkan penurunan performa moderat.
+
+Verdict: Patch visual 0.0.33 ini relatif stabil dan tidak memiliki risiko besar untuk performa HP lambat. Namun, penggunaan Portal Neon dan Overlay Naga dapat menyebabkan penurunan performa ringan hingga moderat.

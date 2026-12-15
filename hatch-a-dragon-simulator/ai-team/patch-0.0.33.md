@@ -1,0 +1,12 @@
+# Patch 0.0.33 — BANGUN ULANG VISUAL TOTAL (render target disetujui pemilik)
+- Fondasi visual lama diganti: rebuild033 plaza radial mint-pink 16 irisan, patung naga emas pusat podium berpermata, jalur krem chevron, pohon chunky pastel, bunga raksasa, rumah pastel.
+- Stall telur target: podium emas bertingkat, tiang+kanopi bergaris, peti telur mini, telur berbintik + gold bermahkota, papan persen drop.
+- Gerbang portal pusaran bergembok: pilar emas, arch, cakram pusaran konsentris + spiral neon, gembok emas + rantai, panel harga.
+- Mesh Blender BARU 8/8 Approved <8k tri: 6 naga chibi chunky mata besar pipi pink tanduk emas sayap lebar per map (galaksi bermahkota), minion tunas orisinal + elite ungu. Sayap overlay dikecilkan (sayap utama di mesh), bintang sayap Secret/God.
+- UI pill gradien cartoony berlabel di dalam tombol (Naga ungu/Telur cyan/Toko oranye/Skill biru/Rebirth pink), panel digeser.
+- Lighting siang bersih saturasi 0.34, Brightness 1.32, GlobalShadows mati, streaming 70/85 ringan HP.
+- Aturan terlindungi utuh: rarity/drop, God terkunci topup/event, batas skill, hanya minion ditarget melawan, farming hanya minion, privat Rp0, Starfall suspended.
+- Publish PRIVAT v60, PRIVATE terbaca balik. Rollback backups/HatchADragonSimulator-0.0.32-v59.rbxl + .bak032.
+- VERIFIED: build XML, Lune convert 138266 byte, audit 0.0.33 21/21, session lock 27/27, mesh upload Approved 8/8, publish v60 PRIVATE.
+- SIMULATED: dampak part/overlay ke FPS/kuota HP.
+- NOT TESTED HP pemilik: kesesuaian visual vs target, animasi terbang/serang, FPS/kuota. Render bukti skema, bukan screenshot.

@@ -1,0 +1,9 @@
+**Arahan Eksekusi Patch 0.0.33 (Visual Rebuild — Ringan HP Lambat)**
+1. **Kunci Sistem Inti:** Rarity dan tier God terkunci wajib dipertahankan utuh tanpa mengubah peluang, data, maupun logika progresi.
+2. **Plaza Radial & Patung Naga Emas:** Bangun plaza mint-pink bergeometri low-poly dengan patung naga emas statis bertekstur minimal agar beban render rendah.
+3. **Stand Telur Podium Emas:** Gunakan podium emas modular yang dipakai ulang dan batasi sumber cahaya dinamis demi kestabilan HP lambat.
+4. **Gerbang Portal Pusaran Bergembok:** Buat gerbang bergembok dengan animasi pusaran tunggal yang hemat performa, tanpa partikel masif atau efek pascaproses berat.
+5. **Naga Chibi Chunky & Minion Orisinal:** Rombak naga chibi chunky dan minion orisinal memakai jumlah bagian/poligon seminimal mungkin dengan animasi ringan.
+6. **UI Gradien Cartoony:** Terapkan tampilan gradien cartoony bersudut membulat dan garis tepi ringan; hindari efek blur dan animasi antarmuka berlapis.
+7. **Anggaran Performa Low-End:** Matikan bayangan pada prop kecil, batasi jarak render objek latar, dan jaga partikel aktif tetap minimal.
+8. **Urutan Eksekusi & Verifikasi:** Kerjakan berurutan (Plaza/Podium → Portal → Naga/Minion → UI), lalu uji alur hatch, portal, dan kelancaran FPS di perangkat rendah sebelum rilis 0.0.33.

@@ -833,6 +833,18 @@ local function buildDragonModel(dragon)
 					or Color3.fromRGB(255, 140, 40),
 				Enum.Material.Neon,
 				CFrame.Angles(0, 0, math.rad(-22 * side)))
+			-- 0.0.33 mesh chunky: mata/pipi/perut di mesh
+			if rank >= 6 then
+				-- Sayap galaxy berbintang Secret/God (target).
+				for wi = 1, 3 do
+					orn("WingStar" .. wi, Enum.PartType.Ball,
+						Vector3.new(0.34, 0.34, 0.12),
+						Vector3.new((1.5 + wi * 0.85) * side,
+							0.95 - wi * 0.28, -0.30),
+						Color3.fromRGB(255, 240, 175),
+						Enum.Material.Neon)
+				end
+			end
 			orn("FierceFang", Enum.PartType.Wedge,
 				Vector3.new(0.20, 0.62, 0.16) * f,
 				Vector3.new(0.26 * side, -0.02, 1.28),
@@ -851,7 +863,7 @@ local function buildDragonModel(dragon)
 			-- mengepak naik-turun jelas saat terbang; membesar per rank.
 			do
 				orn(side < 0 and "LeftWing" or "RightWing", Enum.PartType.Wedge,
-					Vector3.new(4.6, 3.0, 0.16) * (0.82 + rank * 0.07), -- 0.0.30 sayap BESAR terbaca HP
+					Vector3.new(2.0, 1.3, 0.14) * (0.82 + rank * 0.07), -- 0.0.33 sayap utama di mesh, overlay flap kecil
 					Vector3.new(1.85 * side, 0.42, -0.38), wing,
 					rank >= 6 and Enum.Material.Neon or nil,
 					CFrame.Angles(0, math.rad(-16 * side),
