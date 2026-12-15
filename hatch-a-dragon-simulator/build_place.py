@@ -132,6 +132,13 @@ class Item:
 def part(name, size, pos, color, material="SmoothPlastic", shape="Block",
          anchored=True, can_collide=True, transparency=0.0, children=None,
          class_name="Part", rot=(0, 0, 0)):
+    # 0.0.40 akar pohon melayang: sumbu panjang Cylinder Roblox
+    # adalah X, bukan Y. Semua silinder tanpa rotasi eksplisit di
+    # builder ini dimaksudkan tegak (batang/tiang/disc datar):
+    # tukar Size X<->Y dan putar Z 90 agar sumbu panjang jadi Y.
+    if shape == "Cylinder" and tuple(rot) == (0, 0, 0):
+        size = (size[1], size[0], size[2])
+        rot = (0, 0, 90)
     props = [
         p_bool("Anchored", anchored),
         p_bool("CanCollide", can_collide),
@@ -220,7 +227,7 @@ for _k, _v in PROP39_BOUNDS.items():
     MESH_BOUNDS[_k] = tuple(_v["bounds_rbx"])
 
 
-def mesh_part(name, key, x, z, height, rot_y=0, base_y=0, center_y=None):
+def mesh_part(name, key, x, z, height, rot_y=0, base_y=-0.3, center_y=None):
     bounds = MESH_BOUNDS.get(key, MESH_BOUNDS["dragon"])
     scale = height / bounds[1]
     size = tuple(round(b * scale, 3) for b in bounds)
@@ -2104,7 +2111,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.39"))
+                "Hatch A Dragon Simulator\nVersi 0.0.40"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),

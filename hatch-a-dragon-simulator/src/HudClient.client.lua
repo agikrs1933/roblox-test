@@ -74,7 +74,7 @@ missionLabel.TextWrapped = true
 reveal.ZIndex = 20
 local versionLabel = topBar:FindFirstChild("VersionLabel")
 if versionLabel then
-	versionLabel.Text = "v0.0.39"
+	versionLabel.Text = "v0.0.40"
 end
 
 -- 0.0.19 indikator session lock: hijau = data terkunci aman di
@@ -117,20 +117,8 @@ refreshLock()
 -- 0.0.31 poles tombol kanan manual (Toko/Skill): gradien + membal.
 local function polishSideButton(button)
 	local color = button.BackgroundColor3
-	local gradient = Instance.new("UIGradient")
-	gradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, color),
-		ColorSequenceKeypoint.new(
-			1,
-			Color3.new(
-				math.max(0, color.R - 0.28),
-				math.max(0, color.G - 0.28),
-				math.max(0, color.B - 0.28)
-			)
-		),
-	})
-	gradient.Rotation = 90
-	gradient.Parent = button
+	-- 0.0.40: TANPA UIGradient di TextButton (gradien mewarnai
+	-- teks sewarna tombol -> label tak terlihat di screenshot).
 	local baseSize, basePos = button.Size, button.Position
 	button.MouseButton1Down:Connect(function()
 		TweenService
@@ -476,7 +464,7 @@ local shopPanel = Instance.new("Frame")
 shopPanel.Name = "ShopPanel"
 shopPanel.Size = UDim2.new(0, 238, 0, 282)
 shopPanel.Position = UDim2.new(1, -384, 1, -332)
-shopPanel.BackgroundColor3 = Color3.fromRGB(38, 42, 74)
+shopPanel.BackgroundColor3 = Color3.fromRGB(74, 84, 140)
 shopPanel.BackgroundTransparency = 0.02
 shopPanel.Visible = false
 shopPanel.ZIndex = 15
@@ -581,7 +569,7 @@ local skillPanel = Instance.new("Frame")
 skillPanel.Name = "SkillPanel"
 skillPanel.Size = UDim2.new(0, 254, 0, 352)
 skillPanel.Position = UDim2.new(1, -400, 1, -402)
-skillPanel.BackgroundColor3 = Color3.fromRGB(30, 44, 66)
+skillPanel.BackgroundColor3 = Color3.fromRGB(64, 96, 140)
 skillPanel.BackgroundTransparency = 0.02
 skillPanel.Visible = false
 skillPanel.ZIndex = 15
@@ -707,20 +695,8 @@ local function sideButton(name, text, color, yOffset)
 	stroke.Thickness = 4
 	stroke.Parent = button
 	-- 0.0.31 gradien tebal + efek membal saat disentuh.
-	local gradient = Instance.new("UIGradient")
-	gradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, color),
-		ColorSequenceKeypoint.new(
-			1,
-			Color3.new(
-				math.max(0, color.R - 0.28),
-				math.max(0, color.G - 0.28),
-				math.max(0, color.B - 0.28)
-			)
-		),
-	})
-	gradient.Rotation = 90
-	gradient.Parent = button
+	-- 0.0.40: TANPA UIGradient di TextButton (gradien mewarnai
+	-- teks sewarna tombol -> label tak terlihat di screenshot).
 	local baseSize, basePos = button.Size, button.Position
 	button.MouseButton1Down:Connect(function()
 		TweenService
@@ -745,7 +721,7 @@ local function sidePanel(name, height)
 	panel.Name = name
 	panel.Size = UDim2.new(0, 254, 0, height)
 	panel.Position = UDim2.new(1, -400, 0.5, -height / 2)
-	panel.BackgroundColor3 = Color3.fromRGB(32, 40, 72)
+	panel.BackgroundColor3 = Color3.fromRGB(74, 84, 140)
 	panel.BackgroundTransparency = 0.02
 	panel.Visible = false
 	panel.ZIndex = 15 -- 0.0.35: panel di atas kolom tombol kanan
@@ -987,7 +963,7 @@ refreshEggs = function()
 	for index, option in ipairs(Config.HatchCountOptions) do
 		local button = countButtons[index]
 		if not option.Unlocked then
-			button.BackgroundColor3 = Color3.fromRGB(85, 90, 120)
+			button.BackgroundColor3 = Color3.fromRGB(130, 138, 175)
 		elseif option.Count == selectedHatchCount then
 			button.BackgroundColor3 = Color3.fromRGB(35, 185, 235)
 		else
@@ -1004,8 +980,8 @@ refreshEggs = function()
 		local button = eggButtons[map.Id]
 		local goldButton = goldEggButtons[map.Id]
 		if unlocked[map.Id] then
-			button.BackgroundColor3 = gold.Value >= cost and Color3.fromRGB(200, 110, 170)
-				or Color3.fromRGB(140, 95, 130)
+			button.BackgroundColor3 = gold.Value >= cost and Color3.fromRGB(235, 130, 195)
+				or Color3.fromRGB(190, 130, 175)
 			button.Text = "🥚 Map "
 				.. map.Id
 				.. " "
@@ -1015,8 +991,8 @@ refreshEggs = function()
 				.. "\n"
 				.. formatNumber(cost)
 				.. " Gold"
-			goldButton.BackgroundColor3 = gold.Value >= goldCost and Color3.fromRGB(205, 155, 35)
-				or Color3.fromRGB(140, 115, 70)
+			goldButton.BackgroundColor3 = gold.Value >= goldCost and Color3.fromRGB(245, 185, 55)
+				or Color3.fromRGB(195, 160, 95)
 			goldButton.Text = "♛ Telur GOLD Map "
 				.. map.Id
 				.. " x"
@@ -1025,7 +1001,7 @@ refreshEggs = function()
 				.. formatNumber(goldCost)
 				.. " Gold · naga emas x1,5-1,7"
 		else
-			button.BackgroundColor3 = Color3.fromRGB(85, 90, 120)
+			button.BackgroundColor3 = Color3.fromRGB(130, 138, 175)
 			button.Text = "🔒 Map "
 				.. map.Id
 				.. " "
@@ -1033,7 +1009,7 @@ refreshEggs = function()
 				.. "\nBuka map dulu · telur "
 				.. formatNumber(cost)
 				.. " Gold"
-			goldButton.BackgroundColor3 = Color3.fromRGB(85, 90, 120)
+			goldButton.BackgroundColor3 = Color3.fromRGB(130, 138, 175)
 			goldButton.Text = "🔒 Telur GOLD Map "
 				.. map.Id
 				.. "\nBuka map dulu · "
@@ -1140,6 +1116,18 @@ end
 -- viewport. Sebelumnya 5 tombol 62px (total 342px) terpotong/
 -- menimpa TopBar di layar pendek, dan panel (x kanan -262) menutupi
 -- kolom tombol sehingga panel tidak bisa ditutup dari tombolnya.
+-- 0.0.40 keterbacaan panel: semua teks di panel putih kontras
+-- stroke gelap penuh, minimal 16px (panel blank hitam di HP).
+for _, panel in ipairs(allPanels) do
+	for _, d in ipairs(panel:GetDescendants()) do
+		if d:IsA("TextLabel") or d:IsA("TextButton") then
+			d.TextColor3 = Color3.fromRGB(255, 255, 255)
+			d.TextStrokeColor3 = Color3.fromRGB(20, 20, 40)
+			d.TextStrokeTransparency = 0
+			if d.TextSize < 16 then d.TextSize = 16 end
+		end
+	end
+end
 local sideButtonsInOrder = { dragonButton, eggButton, shopButton, skillButton, rebirthButton }
 local panelHeights = {
 	[shopPanel] = 330,
