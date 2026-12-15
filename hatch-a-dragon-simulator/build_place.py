@@ -1823,6 +1823,107 @@ def rebuild033(ws):
                          for p in home_statue.props]
     ws.add(home_statue)
 
+def rebuild034(ws):
+    """0.0.34 ROMBAK MAP 1 mengikuti referensi Pet Simulator +
+    render target: plaza checker krem-pink, bukit latar berlapis,
+    pelangi raksasa, pohon chunky besar, awan melayang, pagar
+    bunga, lampu jalur, papan nama besar. Bentuk besar sedikit,
+    ringan HP. Map lain menyusul setelah Map 1 memuaskan pemilik."""
+    # Plaza checker krem-pink berpinggiran putih (spawn area).
+    for ix in range(-5, 6):
+        for iz in range(-1, 7):
+            color = (250, 236, 210) if (ix + iz) % 2 == 0 else (248, 205, 224)
+            ws.add(part(f"R34Tile{ix}_{iz}", (11, 0.3, 11),
+                        (ix * 11, 0.55, iz * 11 + 8), color,
+                        "SmoothPlastic", can_collide=False))
+    ws.add(part("R34PlazaRim", (128, 0.4, 96), (0, 0.32, 40),
+                (255, 255, 255), "SmoothPlastic", can_collide=False))
+    # Bukit latar berlapis mengelilingi Map 1 (siluet Pet Sim).
+    hills = [(-88, 30, 34, 20), (88, 30, 34, 20), (-92, -30, 38, 24),
+             (92, -30, 38, 24), (-70, -78, 30, 18), (70, -78, 30, 18),
+             (0, 96, 44, 22)]
+    for i, (x, z, d, h) in enumerate(hills):
+        ws.add(part(f"R34Hill{i}", (d, h, d), (x, h / 2 - 2, z),
+                    (105, 205, 125) if i % 2 == 0 else (130, 220, 145),
+                    "SmoothPlastic", "Ball", can_collide=False))
+        ws.add(part(f"R34HillTop{i}", (d * 0.45, h * 0.4, d * 0.45),
+                    (x, h - 2, z), (170, 240, 180), "SmoothPlastic",
+                    "Ball", can_collide=False))
+    # Pelangi raksasa di belakang gerbang Map 2.
+    rainbow = [(255, 110, 140), (255, 170, 80), (255, 230, 110),
+               (120, 230, 150), (110, 200, 255), (190, 150, 255)]
+    for j, col in enumerate(rainbow):
+        r = 46 - j * 3.2
+        for i in range(13):
+            ang = math.pi * i / 12
+            ws.add(part(f"R34Rainbow{j}_{i}", (4.6, 3.4, 3.4),
+                        (r * math.cos(ang), 6 + r * math.sin(ang) * 0.72,
+                         -92), col, "SmoothPlastic", "Ball",
+                        can_collide=False))
+    # Pohon chunky besar + semak bunga pengapit jalur.
+    for i, (x, z, s) in enumerate([(-30, 62, 1.5), (30, 62, 1.5),
+                                   (-62, 34, 1.3), (62, 34, 1.3),
+                                   (-62, -20, 1.2), (62, -20, 1.2),
+                                   (-34, -24, 1.0), (34, -24, 1.0)]):
+        ws.add(part(f"R34Trunk{i}", (3.2 * s, 11 * s, 3.2 * s),
+                    (x, 5.5 * s, z), (160, 105, 70), "Wood",
+                    "Cylinder", can_collide=False))
+        for j, (dx, dy, r) in enumerate([(0, 14, 8.5), (-5.5, 11, 6),
+                                         (5.5, 11.5, 6.4)]):
+            col = (255, 175, 215) if (i + j) % 3 == 2 else (95, 215, 130)
+            ws.add(part(f"R34Canopy{i}_{j}",
+                        (r * 2 * s, r * 1.5 * s, r * 2 * s),
+                        (x + dx * s, dy * s, z), col, "SmoothPlastic",
+                        "Ball", can_collide=False))
+        for j in range(3):
+            ws.add(part(f"R34Apple{i}_{j}", (1.5, 1.5, 1.5),
+                        (x + (j - 1) * 5 * s, 10.5 * s, z + 5.5 * s),
+                        (255, 90, 110), "Neon", "Ball",
+                        can_collide=False))
+    # Awan melayang chunky.
+    for i, (x, y, z) in enumerate([(-55, 42, 20), (48, 48, -10),
+                                   (-30, 52, -70), (60, 44, 55)]):
+        for j, (dx, r) in enumerate([(0, 7), (-6, 5), (6, 5.5)]):
+            ws.add(part(f"R34Cloud{i}_{j}", (r * 2, r * 1.1, r * 1.6),
+                        (x + dx, y, z), (255, 255, 255),
+                        "SmoothPlastic", "Ball", can_collide=False,
+                        transparency=0.12))
+    # Pagar bunga + lampu jalur plaza ke farming.
+    for i, z in enumerate(range(56, -24, -10)):
+        for side in (-1, 1):
+            ws.add(part(f"R34LampPost{i}_{side}", (0.7, 7, 0.7),
+                        (10.5 * side, 3.5, z), (120, 90, 160), "Metal",
+                        "Cylinder", can_collide=False))
+            ws.add(part(f"R34LampBall{i}_{side}", (2.0, 2.0, 2.0),
+                        (10.5 * side, 7.6, z), (255, 235, 170), "Neon",
+                        "Ball", can_collide=False))
+            ws.add(part(f"R34Bush{i}_{side}", (4.2, 3.0, 4.2),
+                        (14.5 * side, 1.5, z - 5), (110, 220, 140),
+                        "SmoothPlastic", "Ball", can_collide=False))
+            ws.add(part(f"R34BushFlower{i}_{side}", (1.6, 1.6, 1.6),
+                        (14.5 * side, 3.4, z - 5), (255, 140, 200),
+                        "Neon", "Ball", can_collide=False))
+    # Papan nama besar Map 1 di atas jalur masuk farming.
+    for side in (-1, 1):
+        ws.add(part(f"R34ArchPost{side}", (2.6, 16, 2.6),
+                    (13 * side, 8, -24), (255, 150, 195),
+                    "SmoothPlastic", "Cylinder", can_collide=False))
+        ws.add(part(f"R34ArchBall{side}", (3.6, 3.6, 3.6),
+                    (13 * side, 17, -24), (255, 215, 90), "Neon",
+                    "Ball", can_collide=False))
+    ws.add(part("R34ArchBeam", (29, 3.2, 2.2), (0, 15.5, -24),
+                (255, 120, 185), "SmoothPlastic", can_collide=False))
+    ws.children.extend(sign("R34ArchSign", (0, 12.5, -22.5),
+                            "DRAGON MEADOW\nAREA FARMING",
+                            board=(236, 64, 170)))
+    # Lantai farming kotak-kotak hijau muda.
+    for ix in range(-6, 7):
+        for iz in range(3):
+            color = (185, 240, 185) if (ix + iz) % 2 == 0 else (160, 230, 170)
+            ws.add(part(f"R34FarmTile{ix}_{iz}", (11, 0.28, 11),
+                        (ix * 11, 0.42, -32 - iz * 11), color,
+                        "SmoothPlastic", can_collide=False))
+
 
 
 def build_workspace():
@@ -1841,7 +1942,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.33"))
+                "Hatch A Dragon Simulator\nVersi 0.0.34"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),
@@ -2085,7 +2186,8 @@ def build_workspace():
             board=(140, 70, 220)))
 
     extra_maps(ws)
-    rebuild033(ws)  # 0.0.33 bangun ulang visual total render target
+    rebuild033(ws)
+    rebuild034(ws)  # 0.0.34 rombak Map 1 referensi Pet Simulator
     return ws
 
 
@@ -2158,7 +2260,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.33")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.34")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),
@@ -2271,7 +2373,10 @@ def build_place():
 
     starter_player = Item("StarterPlayer", "StarterPlayer", children=[
         Item("StarterCharacterScripts", "StarterCharacterScripts"),
-        Item("StarterPlayerScripts", "StarterPlayerScripts"),
+        Item("StarterPlayerScripts", "StarterPlayerScripts", children=[
+            script_item("LocalScript", "AnimClient",
+                        SRC / "AnimClient.client.lua"),
+        ]),
     ])
 
     dragon_templates = Item("Folder", "DragonTemplates", children=[

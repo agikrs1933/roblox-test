@@ -1,0 +1,8 @@
+1. Patch 0.0.34 memindahkan animasi naga/minion ke **RenderStepped klien** (sayap, ekor, squash lokal di atas pivot server).  
+2. Server tetap mengendalikan posisi dan logika gameplay, sehingga sinkronisasi tidak terganggu.  
+3. Minion hanya diproses di klien saat dekat kamera (<90 stud), mengurangi beban GPU.  
+4. Risiko bug: potensi lag atau glitch saat transisi antara server‑ke‑klien, terutama bila kamera bergerak cepat.  
+5. Performa: mengurangi traffic jaringan, meningkatkan FPS pada klien berkemampuan menengah; namun penggunaan RenderStepped bisa menambah load CPU.  
+6. Penggunaan HP (Heartbeat per frame) minimal, tetap dalam batas aman bagi server.  
+7. Untuk fase beta, publish **privat** disarankan; monitoring lag dan konsistensi data diperlukan.  
+8. Jika hasil pengujian stabil, rilis publik dapat dipertimbangkan.

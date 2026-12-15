@@ -1,0 +1,8 @@
+Secara visual, tema *Pet Simulator* ini sangat menarik, ceria, dan sangat layak untuk *publish privat*.
+Risiko performa HP lambat cukup tinggi karena kombinasi pohon *chunky*, pelangi raksasa, dan animasi naga klien.
+Model 3D yang terlalu banyak *polygon* atau tekstur tanpa *compression* akan membuat memori Roblox jebol.
+Animasi naga klien (jika tidak di-*optimize* dengan *rigging* ringan) berpotensi memicu *lag* parah saat banyak pemain berkumpul.
+Saran saya: turunkan resolusi tekstur, *bake lighting*, dan batasi partikel sebelum rilis ke publik.
+Pastikan juga penggunaan *script* animasi naga tidak memberatkan *client-side*.
+Secara keseluruhan desain sudah bagus, tinggal optimasi aset agar ramah HP kentang.
+Layak dipublish privat untuk uji coba performa awal bersama teman tim.
