@@ -3985,14 +3985,24 @@ for mapId = 1, 6 do
 	-- 0.0.39 area farming 52% map: X -80..80, Z cz-70..cz+10.
 	FARM_ZONES[mapId] = { X1 = -80, X2 = 80, Z1 = cz - 70, Z2 = cz + 10 }
 end
+-- 0.0.44 kunci keras koordinat farming: spawn/respawn/wander/
+-- chase/lunge/mati tidak pernah keluar pagar map-nya.
+local function clampToFarm(pos, zone, margin)
+	margin = margin or 3
+	return Vector3.new(
+		math.clamp(pos.X, zone.X1 + margin, zone.X2 - margin),
+		pos.Y,
+		math.clamp(pos.Z, zone.Z1 + margin, zone.Z2 - margin)
+	)
+end
 -- 0.0.42 spawn minion ACAK tersebar di area farming (pemilik:
 -- jangan di situ-situ terus), tiap respawn + awal server.
 local function randomMinionSpawn(object)
 	local mapValue = object:FindFirstChild("MapId")
 	local mapId = mapValue and mapValue:IsA("ValueBase") and mapValue.Value or 1
 	local zone = FARM_ZONES[math.clamp(mapId, 1, 6)]
-	local x = zone.X1 + 8 + math.random() * (zone.X2 - zone.X1 - 16)
-	local z = zone.Z1 + 8 + math.random() * (zone.Z2 - zone.Z1 - 16)
+	local x = zone.X1 + 6 + math.random() * (zone.X2 - zone.X1 - 12)
+	local z = zone.Z1 + 6 + math.random() * (zone.Z2 - zone.Z1 - 12)
 	object.CFrame = CFrame.new(x, object.Position.Y, z)
 	object:SetAttribute("HomeX", x)
 	object:SetAttribute("HomeZ", z)
@@ -4992,7 +5002,17 @@ task.spawn(function()
 			local hx, hz = minion:GetAttribute("HomeX"), minion:GetAttribute("HomeZ")
 			if hx and hz then
 				home = Vector3.new(hx, home.Y, hz)
-				homes[minion] = home
+			end
+			-- 0.0.44 audit+perbaiki tiap tick semua map (termasuk
+			-- map tanpa pemain): rumah & posisi wajib di pagar.
+			local repairZone = FARM_ZONES[math.clamp(objectNumber(minion, "MapId", 1), 1, 6)]
+			home = clampToFarm(home, repairZone, 6)
+			homes[minion] = home
+			minion:SetAttribute("HomeX", home.X)
+			minion:SetAttribute("HomeZ", home.Z)
+			if not isInFarmZone(minion.Position, math.clamp(objectNumber(minion, "MapId", 1), 1, 6)) then
+				minion.CFrame = CFrame.new(home)
+				syncBreakableModel(minion, 0)
 			end
 			if
 				minion.Parent
@@ -5008,7 +5028,7 @@ task.spawn(function()
 				local goal, speed, facing
 				if targetRoot then
 					local flat = Vector3.new(targetRoot.Position.X, pos.Y, targetRoot.Position.Z)
-					goal = (flat - pos).Magnitude > 4.2 and flat or pos
+					goal = (flat - pos).Magnitude > 4.2 and clampToFarm(flat, zone, 3) or pos
 					speed = elite and 6 or 7.5
 					local look = targetRoot.Position - pos
 					facing = math.atan2(-look.X, -look.Z)

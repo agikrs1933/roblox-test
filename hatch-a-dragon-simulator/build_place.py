@@ -1315,9 +1315,6 @@ def _grand_sign(ws, tag, cx, z, text, board):
         ws.add(part(f"{tag}GrandPost{i}", (2.0, 11, 2.0),
                     (cx + dx, 5.5, z), (255, 255, 255),
                     "SmoothPlastic", "Cylinder", can_collide=False))
-        ws.add(part(f"{tag}GrandBall{i}", (2.8, 2.8, 2.8),
-                    (cx + dx, 11.6, z), board, "Neon", "Ball",
-                    can_collide=False))
     label = Item("TextLabel", "SignText", [
         p_udim2("Size", 1, 0, 1, 0),
         p_float("BackgroundTransparency", 1),
@@ -1343,7 +1340,7 @@ def _grand_sign(ws, tag, cx, z, text, board):
     ws.add(part(tag + "GrandBoard", (21, 4.8, 0.6), (cx, 9.3, z),
                 board, "SmoothPlastic", transparency=1,
                 can_collide=False, children=[billboard]))
-    _bunting(ws, tag + "GrandBunt", cx - 14, cx + 14, 11.2, z, board)
+    # 0.0.44 bola bunting dihapus (ornamen tidak perlu).
 
 
 def _bunting(ws, tag, x1, x2, y, z, accent, accent2=(255, 255, 255)):
@@ -1902,12 +1899,12 @@ def rebuild034(ws):
     ringan HP. Map lain menyusul setelah Map 1 memuaskan pemilik."""
     # Plaza checker krem-pink berpinggiran putih (spawn area).
     for ix in range(-5, 6):
-        for iz in range(-1, 7):
+        for iz in range(1, 7):  # 0.0.44 plaza mulai z=19, di luar pagar z=10
             color = (250, 236, 210) if (ix + iz) % 2 == 0 else (248, 205, 224)
             ws.add(part(f"R34Tile{ix}_{iz}", (11, 0.3, 11),
                         (ix * 11, 0.55, iz * 11 + 8), color,
                         "SmoothPlastic", can_collide=False))
-    ws.add(part("R34PlazaRim", (128, 0.4, 96), (0, 0.32, 40),
+    ws.add(part("R34PlazaRim", (128, 0.4, 76), (0, 0.32, 50),
                 (255, 255, 255), "SmoothPlastic", can_collide=False))
     # Bukit latar berlapis mengelilingi Map 1 (siluet Pet Sim).
     hills = [(-88, 30, 34, 20), (88, 30, 34, 20), (-92, -30, 38, 24),
@@ -1931,37 +1928,23 @@ def rebuild034(ws):
                         (r * 2 * s, r * 1.5 * s, r * 2 * s),
                         (x + dx * s, dy * s, z), col, "SmoothPlastic",
                         "Ball", can_collide=False))
-    # Pagar bunga + lampu jalur plaza ke farming.
-    for i, z in enumerate(range(56, -24, -20)):
-        for side in (-1, 1):
-            ws.add(part(f"R34LampPost{i}_{side}", (0.7, 7, 0.7),
-                        (10.5 * side, 3.5, z), (120, 90, 160), "Metal",
-                        "Cylinder", can_collide=False))
-            ws.add(part(f"R34LampBall{i}_{side}", (2.0, 2.0, 2.0),
-                        (10.5 * side, 7.6, z), (255, 235, 170), "Neon",
-                        "Ball", can_collide=False))
-            ws.add(part(f"R34Bush{i}_{side}", (4.2, 3.0, 4.2),
-                        (14.5 * side, 1.5, z - 5), (110, 220, 140),
-                        "SmoothPlastic", "Ball", can_collide=False))
+    # 0.0.44 tiang lampu + bola lampu + semak bola dihapus.
     # Papan nama besar Map 1 di atas jalur masuk farming.
     for side in (-1, 1):
         ws.add(part(f"R34ArchPost{side}", (2.6, 16, 2.6),
-                    (13 * side, 8, -24), (255, 150, 195),
+                    (13 * side, 8, 10), (255, 150, 195),
                     "SmoothPlastic", "Cylinder", can_collide=False))
-        ws.add(part(f"R34ArchBall{side}", (3.6, 3.6, 3.6),
-                    (13 * side, 17, -24), (255, 215, 90), "Neon",
-                    "Ball", can_collide=False))
-    ws.add(part("R34ArchBeam", (29, 3.2, 2.2), (0, 15.5, -24),
+    ws.add(part("R34ArchBeam", (29, 3.2, 2.2), (0, 15.5, 10),
                 (255, 120, 185), "SmoothPlastic", can_collide=False))
-    ws.children.extend(sign("R34ArchSign", (0, 12.5, -22.5),
+    ws.children.extend(sign("R34ArchSign", (0, 12.5, 11.5),
                             "DRAGON MEADOW\nAREA FARMING",
                             board=(236, 64, 170)))
     # Lantai farming kotak-kotak hijau muda.
     for ix in range(-6, 7):
-        for iz in range(3):
+        for iz in range(7):  # 0.0.44 lantai farming penuh z 10..-70
             color = (185, 240, 185) if (ix + iz) % 2 == 0 else (160, 230, 170)
             ws.add(part(f"R34FarmTile{ix}_{iz}", (11, 0.28, 11),
-                        (ix * 11, 0.42, -32 - iz * 11), color,
+                        (ix * 11, 0.42, 5 - iz * 11), color,
                         "SmoothPlastic", can_collide=False))
 
 
@@ -2015,21 +1998,7 @@ def ornaments035(ws):
                 x, z = 30 * side, gz + 7
                 ws.add(mesh_part(f"O35GateOrn{mid}_{side}", key, x, z, _fit(key, 10.5),
                                  rot_y=-24 * side))
-        # Lampu jalur bertema: tiang + bola cahaya + mahkota tema.
-        for i, dz in enumerate((-18,)):
-            if mid == 1:
-                continue  # lampu R34 sudah ada di jalur Map 1
-            for side in (-1, 1):
-                x, z = 11 * side, cz + dz
-                ws.add(part(f"O35LampPost{mid}_{i}_{side}", (0.65, 6.8, 0.65),
-                            (x, 3.4, z), (90, 80, 130), "Metal", "Cylinder",
-                            can_collide=False))
-                ws.add(part(f"O35LampBall{mid}_{i}_{side}", (2.0, 2.0, 2.0),
-                            (x, 7.4, z), accent2, "Neon", "Ball",
-                            can_collide=False))
-                ws.add(part(f"O35LampTop{mid}_{i}_{side}", (1.5, 2.2, 1.5),
-                            (x, 9.2, z), accent, "Neon", "Wedge",
-                            can_collide=False, rot=(0, 45, 0)))
+        # 0.0.44 lampu tiang+bola semua map dihapus.
         # Papan nama besar map di belakang spawn (identitas dari jauh).
         _grand_sign(ws, f"O35M{mid}", 0, cz + 68, name, accent)
     # World Home: campuran meadow + galaksi simetris + papan nama.
@@ -2059,7 +2028,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.43"))
+                "Hatch A Dragon Simulator\nVersi 0.0.44"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),
@@ -2286,9 +2255,6 @@ def build_workspace():
         for i, xx in enumerate((-gap - 1, gap + 1)):
             ws.add(part(f"FarmGatePost{mid}_{i}", (2.0, 6.5, 2.0),
                         (xx, 3.25, z2), accent, "SmoothPlastic", "Ball"))
-            ws.add(part(f"FarmGateBall{mid}_{i}", (2.5, 2.5, 2.5),
-                        (xx, 7.0, z2), (255, 255, 255), "Neon", "Ball",
-                        can_collide=False))
         ws.children.extend(sign(
             f"FarmZone{mid}Sign", (0, 5.5, z2 + 2),
             "AREA FARMING\nLawan minion untuk Gold & Gems!",
@@ -2381,7 +2347,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.42")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.44")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),

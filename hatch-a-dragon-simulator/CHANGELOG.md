@@ -18,6 +18,15 @@ jangan anggap isi workspace = isi game live (live = 0.0.34 v61).
 
 ## Terpublish
 
+### 0.0.44 — Roblox v68
+Minion terkunci keras di area farming semua map (spawn/respawn/
+wander/chase diaudit+diperbaiki tiap tick); gerbang visual Map 1
+diselaraskan ke pagar z=10 dan lantai farming diperluas penuh.
+Tiang/bola lampu, semak bola, bunting bola, bola gerbang dihapus
+(item 5155 -> 5061). Label versi v0.0.44. VERIFIED audit 32/32,
+120 minion 0 di luar, publish v68 PRIVATE. NOT TESTED HP pemilik.
+Detail `ai-team/patch-0.0.44.md`.
+
 ### 0.0.43 — Roblox v67
 God Limited/Exclusive 12 varian rig lentur dewasa garang terpasang
 (60 mesh Approved, <8k tri), God tetap terkunci topup/event, sistem
