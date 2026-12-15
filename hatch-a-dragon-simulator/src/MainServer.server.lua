@@ -1514,6 +1514,10 @@ local FOLLOW_OFFSETS = {
 	Vector3.new(5.2, 3.5, 7.8),
 	Vector3.new(-2.6, 4.3, 10.6),
 	Vector3.new(2.6, 4.3, 10.6),
+	-- 0.0.28 slot tambahan (maks 9) tidak lagi bertumpuk.
+	Vector3.new(-6.2, 4.8, 11.4),
+	Vector3.new(0, 5.4, 13.2),
+	Vector3.new(6.2, 4.8, 11.4),
 }
 
 local attackState = {} -- [Player] = {Object = BasePart, Until = clock}
@@ -1568,7 +1572,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 						-- mengelilingi target; ganjil MENGGIGIT (ancang,
 						-- rahang membuka, snap), genap MENYEMBUR (hover
 						-- jauh, kepala menunduk). Bukan orbit maju-mundur.
-						local angle = (index - 1) * (math.pi * 2 / 6)
+						local angle = (index - 1) * (math.pi * 2 / math.max(1, #models)) -- 0.0.28 slot aktual
 						local center = attack.Object.Position
 							+ Vector3.new(0, 1.2, 0)
 						local cycle = (os.clock() * 1.15 + index * 0.37) % 1
@@ -1905,6 +1909,19 @@ local function lockIsActive(lock, now)
 		and lock.expiresAt > now
 end
 
+-- 0.0.28 deep copy snapshot save agar tabel live tidak berubah
+-- selama UpdateAsync yield.
+local function deepCopy(value)
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for key, item in pairs(value) do
+		copy[key] = deepCopy(item)
+	end
+	return copy
+end
+
 local function shallowCopy(source)
 	local copy = {}
 	for key, value in pairs(source) do
@@ -2149,7 +2166,7 @@ local function saveData(player)
 			Gems = data.Gems,
 			Rebirths = data.Rebirths,
 			RebirthPoints = data.RebirthPoints or 0,
-			Skills = data.Skills or {},
+			Skills = deepCopy(data.Skills or {}),
 			LuckPotions = data.LuckPotions or 0,
 			ExtraSlots = data.ExtraSlots or 0,
 			AutoHatch = data.AutoHatch == true,
@@ -2157,8 +2174,8 @@ local function saveData(player)
 			Trail = data.Trail == true,
 			LuckUntil = data.LuckUntil or 0,
 			World2Unlocked = data.Unlocked[2] == true,
-			Unlocked = data.Unlocked,
-			Dragons = data.Dragons,
+			Unlocked = deepCopy(data.Unlocked),
+			Dragons = deepCopy(data.Dragons),
 		}
 		local saved = false
 		local lockLost = false
@@ -4008,6 +4025,11 @@ local function onPlayerAdded(player)
 		return
 	end
 	playerData[player] = loaded
+	if loadStatus == "nostore" then
+		-- 0.0.28: tanpa DataStore = sesi tidak disimpan, bukan
+		-- "loading" selamanya di HUD.
+		loadFailed[player] = true
+	end
 	if loadStatus == "locked" then
 		-- Tunda agar handler Notify client sudah terhubung.
 		task.delay(3, function()
