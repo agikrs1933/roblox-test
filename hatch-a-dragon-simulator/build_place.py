@@ -8,6 +8,7 @@ Jalankan:  python3 build_place.py
 """
 
 import json
+import re
 import math
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -156,6 +157,32 @@ MESH_IDS = {}
 _mesh_ids_file = ROOT / "mesh_asset_ids.json"
 if _mesh_ids_file.exists():
     MESH_IDS = json.loads(_mesh_ids_file.read_text())
+# 0.0.35 tugas D: mesh ornamen/stand/gerbang/minion tema per map.
+_orn_ids_file = ROOT / "blender-v0035-ornamen" / "mesh_ids_0035_ornamen.json"
+if _orn_ids_file.exists():
+    MESH_IDS.update(json.loads(_orn_ids_file.read_text()))
+# 0.0.35: bagian naga berengsel (body/sayap/ekor/rahang terpisah).
+_drg_ids_file = ROOT / "blender-v0035" / "mesh_ids_0035.json"
+if _drg_ids_file.exists():
+    MESH_IDS.update(json.loads(_drg_ids_file.read_text()))
+# 0.0.39: 60 varian naga + props (minion/telur/mesin/ornamen).
+for _f in ("blender-v0039-dragons/mesh_ids_0039.json",
+           "blender-v0039-props/mesh_ids_0039_props.json"):
+    _p = ROOT / _f
+    if _p.exists():
+        MESH_IDS.update(json.loads(_p.read_text()))
+DRAGON39_BOUNDS = {}
+_p = ROOT / "blender-v0039-dragons" / "bounds.json"
+if _p.exists():
+    DRAGON39_BOUNDS = json.loads(_p.read_text())
+PROP39_BOUNDS = {}
+_p = ROOT / "blender-v0039-props" / "bounds.json"
+if _p.exists():
+    PROP39_BOUNDS = json.loads(_p.read_text())
+DRAGON_BOUNDS = {}
+_drg_bounds_file = ROOT / "blender-v0035" / "bounds.json"
+if _drg_bounds_file.exists():
+    DRAGON_BOUNDS = json.loads(_drg_bounds_file.read_text())
 # Bounds dunia GLB (x, y, z) dari perhitungan node hierarchy.
 MESH_BOUNDS = {
     "eggstand_pink": (8.54, 9.25, 8.35),
@@ -176,7 +203,21 @@ MESH_BOUNDS = {
     "dragon1": (3.867, 3.693, 3.577), "dragon2": (4.067, 3.72, 3.577),
     "dragon3": (4.267, 3.581, 3.577), "dragon4": (4.467, 3.497, 3.577),
     "dragon5": (4.667, 3.525, 3.577), "dragon6": (4.867, 3.45, 3.577),
+    # 0.0.35 tugas D (blender-v0035-ornamen/bounds.json)
+    "orn1": (7.432, 8.545, 6.8), "orn2": (8.033, 8.467, 6.8),
+    "orn3": (8.404, 8.097, 7.3), "orn4": (8.03, 6.807, 6.8),
+    "orn5": (9.048, 8.425, 6.267), "orn6": (8.903, 8.347, 8.627),
+    "minion1": (2.84, 3.222, 1.803), "minion2": (2.84, 3.11, 1.831),
+    "minion3": (2.84, 3.21, 1.803), "minion4": (2.96, 3.34, 1.803),
+    "minion5": (2.84, 3.398, 1.803), "minion6": (3.009, 3.033, 1.997),
+    "minion_elite1": (3.124, 3.556, 2.059), "minion_elite2": (3.124, 3.709, 2.059),
+    "minion_elite3": (3.124, 3.831, 2.059), "minion_elite4": (3.256, 4.513, 2.059),
+    "minion_elite5": (3.124, 4.646, 2.059), "minion_elite6": (3.309, 3.597, 2.226),
+    "stand_pink": (14.2, 14.6, 13.34), "stand_gold": (14.2, 14.59, 13.34),
+    "gate_chain": (41.4, 40.02, 9.161),
 }
+for _k, _v in PROP39_BOUNDS.items():
+    MESH_BOUNDS[_k] = tuple(_v["bounds_rbx"])
 
 
 def mesh_part(name, key, x, z, height, rot_y=0, base_y=0, center_y=None):
@@ -199,6 +240,144 @@ def mesh_part(name, key, x, z, height, rot_y=0, base_y=0, center_y=None):
         '<Content name="TextureID"><null></null></Content>',
     ]
     return Item("MeshPart", name, props)
+
+
+def mesh_part_at(name, key, size, pos):
+    """MeshPart ukuran/posisi eksplisit (rakitan bagian naga 0.0.35)."""
+    props = [
+        p_bool("Anchored", True),
+        p_bool("CanCollide", False),
+        p_bool("CanQuery", False),
+        p_bool("CanTouch", False),
+        p_cframe("CFrame", pos[0], pos[1], pos[2]),
+        p_color("Color", (255, 255, 255)),
+        p_token("Material", MATERIAL["SmoothPlastic"]),
+        p_vector3("Size", *size),
+        p_float("Transparency", 0),
+        (f'<Content name="MeshId"><url>rbxassetid://'
+         f'{MESH_IDS[key]}</url></Content>'),
+        '<Content name="TextureID"><null></null></Content>',
+    ]
+    return Item("MeshPart", name, props)
+
+
+def dragon_template(key, label):
+    """Rakit naga dari bagian terpisah berengsel (0.0.35): Body,
+    LeftWing/RightWing (engsel bahu), TailSeg1-3, LowerJaw.
+    Posisi pusat bagian relatif pusat naga dari bounds.json:
+    x=cx, y=cz-dragon_cz, z=cy-dragon_cy (wajah -Z Roblox)."""
+    d = DRAGON_BOUNDS[key]
+    dc = d["center_blender"]
+    names = {"body": "Body", "wingL": "LeftWing", "wingR": "RightWing",
+             "tail1": "TailSeg1", "tail2": "TailSeg2",
+             "tail3": "TailSeg3", "jaw": "LowerJaw"}
+    children = []
+    for part, pname in names.items():
+        b = d["parts"][part]
+        c = b["center_blender"]
+        pos = (round(c[0] - dc[0], 3), round(c[2] - dc[2], 3),
+               round(c[1] - dc[1], 3))
+        children.append(mesh_part_at(pname, f"{key}_{part}",
+                                     b["bounds_rbx"], pos))
+    return Item("Model", label, children=children)
+
+
+def _offset_values(hinge, center):
+    """Vector3Value anak part: server mengubahnya jadi attribute
+    PivotOffset/CenterOffset ter-skala untuk engsel generik."""
+    return [
+        Item("Vector3Value", "PivotOffsetValue",
+             [p_vector3("Value", *hinge)]),
+        Item("Vector3Value", "CenterOffsetValue",
+             [p_vector3("Value", *center)]),
+    ]
+
+
+RARITY_KEYS39 = ["basic", "uncommon", "rare", "epic", "legendary",
+                 "mythical", "secret", "god_normal", "god_limited",
+                 "god_exclusive"]
+
+
+def dragon_template39(map_id, rarity_key):
+    """Template naga 0.0.38 dinormalisasi: skala rarity terbake
+    dibagi keluar agar ScaleTo server (0,19-0,74) yang menentukan
+    ukuran tampil berjenjang. Bagian Body/LeftWing/RightWing/
+    Tail/LowerJaw + engsel bahu/pangkal ekor/rahang."""
+    key = f"d{map_id}_{rarity_key}"
+    d = DRAGON39_BOUNDS[key]
+    norm = 1.0 / d["scale"]
+    names = {"body": "Body", "wingL": "LeftWing", "wingR": "RightWing",
+             "tail": "Tail", "jaw": "LowerJaw"}
+    children = []
+    for part_key, pname in names.items():
+        b = d["parts"][part_key]
+        size = tuple(round(v * norm, 4) for v in b["bounds_rbx"])
+        pos = tuple(round(v * norm, 4)
+                    for v in b["pos_rbx_rel_dragon_center"])
+        hinge = tuple(round(v * norm, 4)
+                      for v in b["hinge_rbx_rel_dragon_center"])
+        center = tuple(round(pos[i] - hinge[i], 4) for i in range(3))
+        item = mesh_part_at(pname, f"{key}_{part_key}", size, pos)
+        item.children.extend(_offset_values(hinge, center))
+        children.append(item)
+    return Item("Model", f"DragonTemplate{map_id}_{rarity_key}",
+                children=children)
+
+
+MINION_RARITIES39 = ["common", "uncommon", "rare", "epic",
+                     "legendary", "mythical", "elite"]
+
+
+def minion_template39(map_id, rarity_key):
+    """Template minion 0.0.39: bagian berengsel dalam koordinat
+    root (tanah y=0). Nama bagian yang dicari AnimClient:
+    Body/LeftArm/RightArm/LeftFoot/RightFoot/Ornament."""
+    names = {"body": "Body", "armL": "LeftArm", "armR": "RightArm",
+             "footL": "LeftFoot", "footR": "RightFoot",
+             "ornament": "Ornament"}
+    children = []
+    for part_key, pname in names.items():
+        key = f"minion{map_id}_{rarity_key}_{part_key}"
+        b = PROP39_BOUNDS[key]
+        pos = tuple(b["center_rbx_rel_root"])
+        hinge = tuple(b["hinge_rbx_rel_root"])
+        center = tuple(round(pos[i] - hinge[i], 4) for i in range(3))
+        item = mesh_part_at(pname, key, tuple(b["bounds_rbx"]), pos)
+        item.children.extend(_offset_values(hinge, center))
+        children.append(item)
+    return Item("Model", f"MinionTemplate{map_id}_{rarity_key}",
+                children=children)
+
+
+def props039(ws):
+    """0.0.39 ornamen alam per map (hanya sesuai tema, di plaza/
+    tepi luar pagar farming), mesin gold World 4, kubah kaca
+    transparan native. Telur mesh dipasang di egg_stand."""
+    czs = {1: 0, 2: -200, 3: -400, 4: -600, 5: -800, 6: -1000}
+    # spot plaza depan (z cz+18..cz+64) & tepi samping luar pagar
+    spots = [(-70, 30), (70, 30), (-70, 58), (70, 58),
+             (-38, 62), (38, 62)]
+    for mid, cz in czs.items():
+        keys = sorted(k for k in PROP39_BOUNDS
+                      if k.startswith(f"orn{mid}_"))
+        for i, key in enumerate(keys):
+            dx, dz = spots[i % len(spots)]
+            h = min(9.0, max(3.0, PROP39_BOUNDS[key]["bounds_rbx"][1] * 2.2))
+            ws.add(mesh_part(f"O39_{key}", key, dx, cz + dz, h,
+                             rot_y=(i * 37) % 360))
+    # Mesin gold World 4 di plaza (kanan), part jangkar prompt.
+    mx, mz = 58, -600 + 44
+    ws.add(part("GoldDragonMachine", (11, 1.2, 10), (mx, 0.6, mz),
+                (235, 165, 45), "Metal", "Cylinder"))
+    ws.add(mesh_part("GoldMachineMesh", "goldmachine", mx, mz,
+                     PROP39_BOUNDS["goldmachine"]["bounds_rbx"][1] * 1.6))
+    ws.add(part("GoldMachineDome", (7.5, 7.5, 7.5), (mx, 6.4, mz),
+                (180, 230, 255), "Glass", "Ball", can_collide=False,
+                transparency=0.72))
+    ws.children.extend(sign(
+        "GoldMachineSign", (mx, 4.2, mz + 8),
+        "MESIN NAGA GOLD\n10 naga biasa = 100%\nkurang = peluang sebanding",
+        board=(200, 140, 20)))
 
 
 def place_mesh_props(ws):
@@ -435,123 +614,72 @@ def decor(ws):
 
 def egg_stand(ws, prefix, x, z, egg_color, spot_color, sign_text,
               locked=False):
-    """0.0.22: telur tegak proporsional gaya Pet Simulator di atas
-    podium: cangkang lonjong, bintik tema, pita tengah, sarang ring.
-    Telur gold = emas metalik + pita neon + mahkota kecil, beda jelas
-    dari telur biasa pastel berbintik. Bukan mangkuk terbalik."""
-    podium_color = (150, 150, 165) if locked else (255, 190, 55)
+    """0.0.35 stand telur ala target: SATU mesh Blender (podium emas
+    bertingkat berlaurel + permata, 4 tiang emas, kanopi bergaris
+    berenda bola, bunting, rak telur mini, peti kayu) + telur tegak
+    berbintik besar di sarang (gold = emas metalik + mahkota +
+    permata) + papan persen drop LENGKAP terbaca. Part bernama
+    `prefix` tetap ada sebagai jangkar prompt hatch server."""
     is_gold = egg_color == (255, 205, 60)
-    ws.add(part(prefix, (7.5, 1.4, 7.5), (x, 0.7, z), podium_color,
-                "SmoothPlastic", "Cylinder"))
-    ws.add(part(prefix + "Trim", (8.5, 0.6, 8.5), (x, 0.3, z),
-                (255, 255, 255), "SmoothPlastic", "Cylinder",
-                can_collide=False))
-    # Sarang: ring pipih + bantalan
-    ws.add(part(prefix + "Nest", (4.6, 0.7, 4.6), (x, 1.65, z),
-                (255, 215, 90) if is_gold else (255, 255, 255),
-                "Neon" if is_gold else "SmoothPlastic", "Cylinder",
-                can_collide=False))
-    ws.add(part(prefix + "Cushion", (3.6, 0.55, 3.6), (x, 2.05, z),
-                (255, 240, 200) if is_gold else spot_color,
-                "SmoothPlastic", "Cylinder", can_collide=False))
-    # Telur lonjong tegak (lebih tinggi dari lebar, ujung atas runcing
-    # disamarkan bola kecil sewarna di puncak)
-    shell = (255, 205, 60) if is_gold else egg_color
-    ws.add(part(prefix + "Egg", (3.2, 4.0, 3.2), (x, 4.0, z), shell,
-                "Metal" if is_gold else "SmoothPlastic", "Ball",
-                can_collide=False))
-    ws.add(part(prefix + "EggTip", (2.0, 1.7, 2.0), (x, 5.7, z), shell,
-                "Metal" if is_gold else "SmoothPlastic", "Ball",
-                can_collide=False))
-    # Pita tengah + bintik tema di permukaan depan/samping
-    ws.add(part(prefix + "EggBand", (3.35, 0.65, 3.35), (x, 3.85, z),
-                (255, 245, 190) if is_gold else (255, 255, 255),
-                "Neon" if is_gold else "SmoothPlastic", "Cylinder",
-                can_collide=False))
-    spots = [(0, 5.15, 1.38, 0.95), (-1.05, 4.45, 1.12, 0.7),
-             (1.05, 4.45, 1.12, 0.7), (-0.75, 3.15, 1.28, 0.62),
-             (0.8, 3.05, 1.25, 0.62), (0, 4.6, -1.42, 0.8),
-             (-1.42, 3.9, 0, 0.66), (1.42, 3.9, 0, 0.66)]
-    for i, (dx, dy, dz, d) in enumerate(spots):
-        ws.add(part(f"{prefix}EggSpot{i}", (d, d * 1.25, d * 0.45),
-                    (x + dx, dy, z + dz),
-                    (255, 150, 40) if is_gold else spot_color,
-                    "Neon" if is_gold else "SmoothPlastic", "Ball",
-                    can_collide=False))
-    if is_gold:
-        # Mahkota kecil penanda telur GOLD
-        for i in range(5):
-            ang = i / 5 * 6.28318
-            ws.add(part(f"{prefix}EggCrown{i}", (0.42, 0.95, 0.42),
-                        (x + 0.62 * math.cos(ang), 6.85,
-                         z + 0.62 * math.sin(ang)),
-                        (255, 225, 110), "Neon", "Wedge",
-                        can_collide=False))
-    # 0.0.31 stand etalase: cincin emas/neon melingkar, sorot cahaya
-    # ke atas, papan persen drop terbaca (rarity terlindungi pemilik).
-    ring_color = (255, 215, 80) if is_gold else (255, 140, 210)
-    # 0.0.33 stall target: podium emas bertingkat, tiang emas,
-    # kanopi bergaris pink/putih (gold: emas/putih), peti telur mini.
-    ws.add(part(prefix + "GoldTier", (9.6, 0.8, 9.6), (x, 0.4, z),
-                (235, 165, 45), "Metal", "Cylinder", can_collide=False))
-    ws.add(part(prefix + "GoldTier2", (8.4, 0.7, 8.4), (x, 1.05, z),
-                (255, 205, 80), "Metal", "Cylinder", can_collide=False))
-    for px in (-5.2, 5.2):
-        for pz in (-5.2, 5.2):
-            ws.add(part(f"{prefix}StallPost{px}_{pz}", (0.6, 10.5, 0.6),
-                        (x + px, 5.25, z + pz), (220, 160, 50), "Metal",
-                        "Cylinder", can_collide=False))
-            ws.add(part(f"{prefix}StallBall{px}_{pz}", (1.1, 1.1, 1.1),
-                        (x + px, 10.8, z + pz), ring_color, "Neon",
-                        "Ball", can_collide=False))
-    canopy_a = (255, 205, 80) if is_gold else (255, 130, 190)
-    for j in range(6):
-        col = canopy_a if j % 2 == 0 else (255, 250, 245)
-        ws.add(part(f"{prefix}Canopy{j}", (2.1, 0.6, 12.4),
-                    (x - 5.25 + j * 2.1, 11.2 - abs(j - 2.5) * 0.35, z),
-                    col, "SmoothPlastic", can_collide=False,
-                    rot=(0, 0, 10 if j < 3 else -10)))
-    ws.add(part(prefix + "CanopyRidge", (1.4, 1.4, 12.8), (x, 12.1, z),
-                (255, 220, 90), "Neon", "Cylinder", can_collide=False,
-                rot=(90, 0, 0)))
-    for i, dx in enumerate((-7.6, 7.6)):
-        ws.add(part(f"{prefix}Crate{i}", (3.2, 2.2, 3.2),
-                    (x + dx, 1.1, z + 3.4), (180, 125, 75), "Wood",
-                    can_collide=False))
-        ws.add(part(f"{prefix}MiniEgg{i}", (1.7, 2.2, 1.7),
-                    (x + dx, 3.3, z + 3.4),
+    # Jangkar prompt (podium bawah, menyatu visual dengan mesh).
+    ws.add(part(prefix, (9.6, 1.5, 9.6), (x, 0.75, z),
+                (150, 150, 165) if locked else (235, 165, 45),
+                "Metal", "Cylinder"))
+    ws.add(mesh_part(prefix + "StallMesh",
+                     "stand_gold" if is_gold else "stand_pink",
+                     x, z, MESH_BOUNDS["stand_gold" if is_gold
+                                       else "stand_pink"][1]))
+    # 0.0.39 telur mesh Blender 12 varian (biasa/gold per map,
+    # termasuk podium mini + ornamen tema + mahkota gold).
+    _m = re.search(r"(\d)$", prefix)
+    _map = int(_m.group(1)) if _m else 1
+    _key = f"{'egggold' if is_gold else 'egg'}{_map}"
+    if _key in MESH_IDS:
+        ws.add(mesh_part(prefix + "EggMesh", _key, x, z, 6.4,
+                         base_y=1.1))
+    else:
+        ws.add(part(prefix + "Egg", (3.7, 4.7, 3.7), (x, 4.65, z),
                     (255, 205, 60) if is_gold else egg_color,
                     "Metal" if is_gold else "SmoothPlastic", "Ball",
                     can_collide=False))
-    ws.add(part(prefix + "Beam", (2.2, 12, 2.2), (x, 16, z),
-                ring_color, "Neon", "Cylinder", can_collide=False,
-                transparency=0.85))
+    # Sorot cahaya lembut ke atas (penanda stand dari jauh).
+    ws.add(part(prefix + "Beam", (2.0, 11, 2.0), (x, 17.5, z),
+                (255, 215, 80) if is_gold else (255, 140, 210),
+                "Neon", "Cylinder", can_collide=False, transparency=0.88))
+    # Papan persen drop LENGKAP (rarity terlindungi pemilik, persis
+    # GameConfig.Rarities) — besar, kontras, terbaca di HP.
+    drop_text = ("TELUR GOLD - Naga Emas 1,5-1,7x\n" if is_gold else "PELUANG TETAS\n") \
+        + "Basic 60% - Uncommon 25%\n" \
+        + "Rare 13,5% - Epic 1,35%\n" \
+        + "Legendary 0,135%\n" \
+        + "Mythical 0,0135% - Secret 0,00135%"
     drop_label = Item("TextLabel", "DropText", [
         p_udim2("Size", 1, 0, 1, 0),
         p_float("BackgroundTransparency", 1),
-        p_string("Text", "Basic 60%\nSecret 0,00135%"),
+        p_string("Text", drop_text),
         p_color("TextColor3", (255, 255, 255)),
         p_token("Font", FONT_FREDOKA),
         p_bool("TextScaled", True),
-        p_float("TextStrokeTransparency", 0.45),
+        p_float("TextStrokeTransparency", 0.35),
     ])
     drop_panel = Item("Frame", "Panel", [
         p_udim2("Size", 1, 0, 1, 0),
-        p_color("BackgroundColor3", (70, 45, 140)),
-        p_float("BackgroundTransparency", 0.12),
+        p_color("BackgroundColor3", (52, 34, 110)),
+        p_float("BackgroundTransparency", 0.05),
         p_int("BorderSizePixel", 0),
-    ], [ui_corner(18), ui_stroke((255, 215, 80), 3), drop_label])
+    ], [ui_corner(18), ui_stroke((255, 215, 80), 4), drop_label])
     drop_gui = Item("BillboardGui", "DropGui", [
-        p_udim2("Size", 3.6, 0, 1.05, 0),
+        p_udim2("Size", 6.4, 0, 2.15, 0),
         p_vector3("StudsOffset", 0, 0, 0),
         p_bool("AlwaysOnTop", False),
-        p_float("MaxDistance", 70),
+        p_float("MaxDistance", 95),
     ], [drop_panel])
-    ws.add(part(prefix + "DropBoard", (7, 2.2, 0.5), (x, 13.6, z + 4.9),
-                (70, 45, 140), "SmoothPlastic", transparency=1,
+    ws.add(part(prefix + "DropBoard", (9, 3.0, 0.5), (x, 14.6, z + 5.4),
+                (52, 34, 110), "SmoothPlastic", transparency=1,
                 can_collide=False, children=[drop_gui]))
-    ws.children.extend(sign(prefix + "Sign", (x, 2.6, z + 6.2), sign_text,
+    ws.children.extend(sign(prefix + "Sign", (x, 2.6, z + 7.4), sign_text,
                             board=(90, 90, 110) if locked else (236, 64, 170)))
+
 
 def _tree(ws, name, x, z, leaf, scale=1.0, trunk=(146, 102, 66), base_y=0):
     ws.add(part(name + "Trunk", (1.6 * scale, 6 * scale, 1.6 * scale),
@@ -1084,7 +1212,7 @@ def extra_maps(ws):
          (190, 140, 255), "galaxy"),
     ]
     hatch = {3: "1.200", 4: "2.400", 5: "4.800", 6: "9.600"}
-    gold_hatch = {3: "6.000", 4: "12.000", 5: "24.000", 6: "48.000"}
+    gold_hatch = {3: "9.600", 4: "19.200", 5: "38.400", 6: "76.800"}
     unlock = {3: "120.000", 4: "480.000", 5: "1.920.000",
               6: "7.680.000"}
     for (mid, name, cz, base, tile_a, tile_b, egg, spot, accent,
@@ -1105,9 +1233,9 @@ def extra_maps(ws):
         # Stand telur biasa + gold, Rebirth, World Home, kembali
         egg_stand(ws, f"World{mid}EggStand", -58, cz + 20, egg, spot,
                   f"Telur Map {mid}\n{hatch[mid]} Gold")
-        egg_stand(ws, f"GoldEggStand{mid}", -58, cz - 8,
+        egg_stand(ws, f"GoldEggStand{mid}", -58, cz + 44,
                   (255, 205, 60), egg,
-                  f"Telur GOLD Map {mid}\n{gold_hatch[mid]} Gold\nLuck x3")
+                  f"Telur GOLD Map {mid}\n{gold_hatch[mid]} Gold\nNaga Emas 1,5-1,7x")
         ws.add(part(f"World{mid}RebirthPad", (10, 1, 10),
                     (58, 0.5, cz + 20), (60, 230, 220), "Neon",
                     "Cylinder"))
@@ -1692,53 +1820,8 @@ def rebuild033(ws):
                 ws.add(part(f"R33Chevron{mid}_{i}_{side}", (3.4, 0.4, 1.2),
                             (side * 1.5, 0.62, z), accent, "Neon",
                             can_collide=False, rot=(0, side * 38, 0)))
-        # Pohon chunky pastel + bunga raksasa + semak bulat tepi plaza.
-        for i, (x, z, s) in enumerate([(-58, cz + 58, 1.25),
-                                       (58, cz + 58, 1.25),
-                                       (-66, cz + 18, 1.0),
-                                       (66, cz + 18, 1.0),
-                                       (-58, cz - 18, 0.9),
-                                       (58, cz - 18, 0.9)]):
-            ws.add(part(f"R33Trunk{mid}_{i}", (2.4 * s, 8 * s, 2.4 * s),
-                        (x, 4 * s, z), (165, 110, 75), "Wood",
-                        "Cylinder", can_collide=False))
-            for j, (dx, dy, r) in enumerate([(0, 10.5, 6.2),
-                                             (-4, 8.6, 4.6),
-                                             (4, 8.8, 4.9)]):
-                col = blossom if (i + j) % 3 == 2 else leaf
-                ws.add(part(f"R33Canopy{mid}_{i}_{j}",
-                            (r * 2 * s, r * 1.55 * s, r * 2 * s),
-                            (x + dx * s, dy * s, z), col,
-                            "SmoothPlastic", "Ball", can_collide=False))
-        for i, (x, z) in enumerate([(-44, cz + 62), (44, cz + 62),
-                                    (-48, cz - 2), (48, cz - 2)]):
-            ws.add(part(f"R33FlowerStem{mid}_{i}", (0.7, 5.5, 0.7),
-                        (x, 2.75, z), (80, 190, 100), "SmoothPlastic",
-                        "Cylinder", can_collide=False))
-            for j in range(5):
-                ang = j / 5 * 6.28318
-                ws.add(part(f"R33Petal{mid}_{i}_{j}", (3.0, 1.1, 3.0),
-                            (x + 2.2 * math.cos(ang), 6.0,
-                             z + 2.2 * math.sin(ang)), blossom,
-                            "SmoothPlastic", "Ball", can_collide=False))
-            ws.add(part(f"R33FlowerCore{mid}_{i}", (2.2, 1.6, 2.2),
-                        (x, 6.5, z), (255, 225, 100), "Neon", "Ball",
-                        can_collide=False))
-        # Rumah/stall pastel kecil pengapit plaza (target).
-        for side in (-1, 1):
-            hx2, hz2 = 52 * side, cz + 40
-            ws.add(part(f"R33House{mid}_{side}", (13, 8.5, 11),
-                        (hx2, 4.25, hz2), (255, 248, 238),
-                        "SmoothPlastic", can_collide=False))
-            ws.add(part(f"R33HouseRoof{mid}_{side}", (15.5, 4.5, 13),
-                        (hx2, 10.6, hz2), accent, "SmoothPlastic",
-                        "Cylinder", can_collide=False))
-            ws.add(part(f"R33HouseDoor{mid}_{side}", (3.2, 5.6, 0.6),
-                        (hx2 - 3 * side, 2.8, hz2 + 5.8),
-                        (150, 95, 60), "Wood", can_collide=False))
-            ws.add(part(f"R33HouseWin{mid}_{side}", (3.4, 3.4, 0.6),
-                        (hx2 + 3.2 * side, 5.2, hz2 + 5.8),
-                        (255, 240, 175), "Neon", can_collide=False))
+        # 0.0.35: pohon/bunga/rumah generik sama di semua map DIHAPUS,
+        # diganti kluster ornamen beridentitas per map (ornaments035).
     # Gerbang portal PUSARAN bergembok antar map (target).
     gates = [(1, -80, "30.000", (175, 120, 255), (90, 225, 215)),
              (2, -266, "120.000", (90, 190, 245), (255, 170, 215)),
@@ -1746,65 +1829,59 @@ def rebuild033(ws):
              (4, -666, "1.920.000", (70, 200, 235), (255, 150, 190)),
              (5, -866, "7.680.000", (250, 195, 80), (190, 150, 255))]
     for mid, gz, price, accent, swirl in gates:
-        for side in (-1, 1):
-            ws.add(part(f"R33GatePillar{mid}_{side}", (7.5, 27, 7.5),
-                        (16 * side, 13.5, gz), (245, 240, 232),
-                        "SmoothPlastic", "Cylinder"))
-            ws.add(part(f"R33GateGold{mid}_{side}", (8.6, 2.2, 8.6),
-                        (16 * side, 24, gz), (255, 200, 70), "Metal",
-                        "Cylinder", can_collide=False))
-            ws.add(part(f"R33GateGem{mid}_{side}", (3.4, 4.6, 3.4),
-                        (16 * side, 29.5, gz), accent, "Neon", "Wedge",
-                        can_collide=False, rot=(0, 45, 0)))
-            ws.add(part(f"R33GateBase{mid}_{side}", (10, 2.4, 10),
-                        (16 * side, 1.2, gz), (255, 200, 70), "Metal",
-                        "Cylinder", can_collide=False))
-        for i in range(7):
-            t = i / 6
-            ang = math.pi * t
-            ws.add(part(f"R33GateArch{mid}_{i}", (6.2, 5.0, 5.2),
-                        (math.cos(ang) * 16, 26 + math.sin(ang) * 7.5, gz),
-                        accent if i % 2 == 0 else (255, 205, 80),
-                        "Metal" if i % 2 else "SmoothPlastic",
-                        can_collide=False,
-                        rot=(0, 0, math.degrees(ang) - 90)))
+        # 0.0.35: gerbang batu chunky + rantai + 3 gembok = SATU mesh
+        # Blender (gate_chain); pusaran portal + panel harga tetap Part
+        # agar warna aksen per map + teks harga jelas terbaca.
+        ws.add(mesh_part(f"R33GateMesh{mid}", "gate_chain", 0, gz,
+                         MESH_BOUNDS["gate_chain"][1]))
         # Pusaran: cakram konsentris + spiral bola neon.
         for i, (d, col, tr) in enumerate([(25, accent, 0.35),
                                           (19, swirl, 0.30),
                                           (13, (255, 190, 225), 0.25),
                                           (7.5, (255, 255, 255), 0.15)]):
             ws.add(part(f"R33Portal{mid}_{i}", (0.8, d, d),
-                        (0, 13, gz - i * 0.35), col, "Neon", "Cylinder",
+                        (0, 14.1, gz - i * 0.35), col, "Neon", "Cylinder",
                         can_collide=False, transparency=tr,
                         rot=(0, 0, 90)))
         for i in range(10):
             ang = i / 10 * 6.28318 * 1.6
             r = 10.5 - i * 0.85
             ws.add(part(f"R33Swirl{mid}_{i}", (1.5, 1.5, 1.5),
-                        (r * math.cos(ang), 13 + r * math.sin(ang),
+                        (r * math.cos(ang), 14.1 + r * math.sin(ang),
                          gz + 0.8), (255, 255, 255), "Neon", "Ball",
                         can_collide=False, transparency=0.2))
-        # Gembok emas besar + rantai (target).
-        ws.add(part(f"R33Lock{mid}", (6.4, 7.2, 1.6), (0, 13, gz + 1.6),
-                    (255, 200, 70), "Metal", can_collide=False))
-        ws.add(part(f"R33LockHole{mid}", (1.7, 2.6, 0.8),
-                    (0, 12.6, gz + 2.6), (90, 60, 20), "SmoothPlastic",
-                    "Ball", can_collide=False))
-        for i in range(7):
-            ang = math.pi * i / 6
-            ws.add(part(f"R33Shackle{mid}_{i}", (1.15, 1.15, 1.15),
-                        (3.4 * math.cos(ang), 16.6 + 3.2 * math.sin(ang),
-                         gz + 1.6), (190, 195, 210), "Metal", "Ball",
+        # Panel harga BESAR di depan gerbang (terbaca dari plaza).
+        price_label = Item("TextLabel", "PriceText", [
+            p_udim2("Size", 1, 0, 1, 0),
+            p_float("BackgroundTransparency", 1),
+            p_string("Text", f"MAP {mid + 1} TERKUNCI\n{price} Gold"),
+            p_color("TextColor3", (255, 255, 255)),
+            p_token("Font", FONT_FREDOKA),
+            p_bool("TextScaled", True),
+            p_float("TextStrokeTransparency", 0.3),
+        ])
+        price_panel = Item("Frame", "Panel", [
+            p_udim2("Size", 1, 0, 1, 0),
+            p_color("BackgroundColor3", (52, 34, 110)),
+            p_float("BackgroundTransparency", 0.05),
+            p_int("BorderSizePixel", 0),
+        ], [ui_corner(22), ui_stroke((255, 215, 80), 5), price_label])
+        price_gui = Item("BillboardGui", "PriceGui", [
+            p_udim2("Size", 8.6, 0, 2.5, 0),
+            p_vector3("StudsOffset", 0, 0, 0),
+            p_bool("AlwaysOnTop", False),
+            p_float("MaxDistance", 130),
+        ], [price_panel])
+        ws.add(part(f"R33GateSign{mid}", (13, 3.8, 0.6), (0, 5.2, gz + 9),
+                    (52, 34, 110), "SmoothPlastic", transparency=1,
+                    can_collide=False, children=[price_gui]))
+        for side in (-1, 1):  # tiang panel harga emas
+            ws.add(part(f"R33GateSignPost{mid}_{side}", (0.8, 5.2, 0.8),
+                        (6.2 * side, 2.6, gz + 9), (235, 175, 55), "Metal",
+                        "Cylinder", can_collide=False))
+            ws.add(part(f"R33GateSignBall{mid}_{side}", (1.4, 1.4, 1.4),
+                        (6.2 * side, 5.6, gz + 9), accent, "Neon", "Ball",
                         can_collide=False))
-        for side in (-1, 1):
-            for i in range(4):
-                ws.add(part(f"R33Chain{mid}_{side}_{i}", (1.05, 1.05, 1.05),
-                            (side * (5.2 + i * 2.6), 15.4 - i * 0.5,
-                             gz + 1.4), (160, 165, 185), "Metal", "Ball",
-                            can_collide=False))
-        ws.children.extend(sign(f"R33GateSign{mid}", (0, 4.4, gz + 8),
-                                f"Map {mid + 1}\n{price} Gold",
-                                board=accent))
     # World Home: plaza radial ungu-pink + patung + pohon chunky.
     hx = 260
     for i in range(16):
@@ -1926,6 +2003,91 @@ def rebuild034(ws):
 
 
 
+
+def ornaments035(ws):
+    """0.0.35 tugas D: ornamen TERKONSEP per map (mesh Blender
+    blender-v0035-ornamen, 1 MeshPart per kluster kaya detail),
+    simetris kiri-kanan, proporsional (tinggi 9-13 stud, di tepi
+    plaza/jalur, tidak menutupi layar/jalan), identitas jelas:
+    Map1 pohon daun-bunga sakura+bunga raksasa+jamur+kupu-kupu,
+    Map2 pinus salju+kristal es+manusia salju,
+    Map3 gunung lava+kolam lava+obsidian+api,
+    Map4 koral+kerang mutiara+ombak+bintang laut,
+    Map5 pulau awan+pilar langit+pelangi+bintang,
+    Map6 planet bercincin+kristal+bulan sabit+komet.
+    Plus: alas cakram tema, lampu jalur bertema, papan nama besar
+    map. Area farming tetap HANYA minion (ornamen di luar pagar)."""
+    maps = [
+        (1, 0, "Map 1\nDragon Meadow", (255, 120, 185), (255, 215, 90)),
+        (2, -200, "Map 2\nFrost Dragon Peaks", (90, 190, 245), (210, 245, 255)),
+        (3, -400, "Map 3\nCrimson Inferno", (245, 110, 60), (255, 190, 80)),
+        (4, -600, "Map 4\nAbyssal Tides", (70, 200, 235), (255, 150, 190)),
+        (5, -800, "Map 5\nSkyward Horizons", (250, 195, 80), (255, 200, 230)),
+        (6, -1000, "Map 6\nStellar Nexus", (175, 120, 255), (255, 220, 130)),
+    ]
+    gates_z = {1: -80, 2: -266, 3: -466, 4: -666, 5: -866, 6: None}
+    # (dx, dz relatif cz, tinggi) — semua berpasangan simetris.
+    spots = [(58, 58, 13), (70, 16, 11), (34, -16, 9.5),
+             (78, -42, 12), (58, -70, 10.5)]
+    def _fit(key, h):
+        bx, by, _bz = MESH_BOUNDS[key]
+        return h if bx / by <= 1.05 else h * 1.05 * by / bx
+    for mid, cz, name, accent, accent2 in maps:
+        key = f"orn{mid}"
+        for i, (dx, dz, h) in enumerate(spots):
+            if mid == 1 and dz in (58, -16):
+                continue  # Map 1: plaza padat R34 + stand gold (-40,-14)
+            for side in (-1, 1):
+                x, z = dx * side, cz + dz
+                ws.add(part(f"O35Disc{mid}_{i}_{side}", (h * 1.15, 0.35,
+                            h * 1.15), (x, 0.20, z), accent,
+                            "SmoothPlastic", "Cylinder", can_collide=False,
+                            transparency=0.25))
+                ws.add(mesh_part(f"O35Orn{mid}_{i}_{side}", key, x, z, _fit(key, h),
+                                 rot_y=(-18 if side < 0 else 18) + i * 7 * side))
+        # Pengapit gerbang portal (di luar jalur, menghadap plaza).
+        gz = gates_z[mid]
+        if gz is not None:
+            for side in (-1, 1):
+                x, z = 30 * side, gz + 7
+                ws.add(part(f"O35GateDisc{mid}_{side}", (12, 0.35, 12),
+                            (x, 0.20, z), accent, "SmoothPlastic",
+                            "Cylinder", can_collide=False, transparency=0.25))
+                ws.add(mesh_part(f"O35GateOrn{mid}_{side}", key, x, z, _fit(key, 10.5),
+                                 rot_y=-24 * side))
+        # Lampu jalur bertema: tiang + bola cahaya + mahkota tema.
+        for i, dz in enumerate((30, 6, -18)):
+            if mid == 1 and dz != -18:
+                continue  # lampu R34 sudah ada di jalur Map 1
+            for side in (-1, 1):
+                x, z = 11 * side, cz + dz
+                ws.add(part(f"O35LampPost{mid}_{i}_{side}", (0.65, 6.8, 0.65),
+                            (x, 3.4, z), (90, 80, 130), "Metal", "Cylinder",
+                            can_collide=False))
+                ws.add(part(f"O35LampBall{mid}_{i}_{side}", (2.0, 2.0, 2.0),
+                            (x, 7.4, z), accent2, "Neon", "Ball",
+                            can_collide=False))
+                ws.add(part(f"O35LampTop{mid}_{i}_{side}", (1.5, 2.2, 1.5),
+                            (x, 9.2, z), accent, "Neon", "Wedge",
+                            can_collide=False, rot=(0, 45, 0)))
+        # Papan nama besar map di belakang spawn (identitas dari jauh).
+        _grand_sign(ws, f"O35M{mid}", 0, cz + 68, name, accent)
+    # World Home: campuran meadow + galaksi simetris + papan nama.
+    hx = 260
+    for i, (key, dx, dz, h) in enumerate([("orn1", -56, 38, 12),
+                                          ("orn6", 56, 38, 12),
+                                          ("orn5", -58, -70, 11),
+                                          ("orn4", 58, -70, 11)]):
+        ws.add(part(f"O35HomeDisc{i}", (h * 1.15, 0.35, h * 1.15),
+                    (hx + dx, 0.20, dz), (190, 150, 255), "SmoothPlastic",
+                    "Cylinder", can_collide=False, transparency=0.25))
+        ws.add(mesh_part(f"O35HomeOrn{i}", key, hx + dx, dz, _fit(key, h),
+                         rot_y=18 if dx > 0 else -18))
+    _grand_sign(ws, "O35Home", hx, -78, "World Home\nSemua Telur Naga",
+                (165, 125, 255))
+
+
+
 def build_workspace():
     ws = Item("Workspace", "Workspace", [
         p_bool("StreamingEnabled", True),
@@ -1942,7 +2104,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.34"))
+                "Hatch A Dragon Simulator\nVersi 0.0.39"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),
@@ -2006,18 +2168,18 @@ def build_workspace():
               (255, 235, 250), "Telur Map 1\n300 Gold")
     egg_stand(ws, "HomeEggStand2", hx + 30, -14, (120, 220, 255),
               (255, 255, 255), "Telur Map 2\n600 Gold")
-    egg_stand(ws, "GoldEggStand1", -40, -14, (255, 205, 60),
-              (255, 110, 190), "Telur GOLD Map 1\n1.500 Gold\nLuck x3")
-    egg_stand(ws, "GoldEggStand2", -58, -208, (255, 205, 60),
-              (120, 220, 255), "Telur GOLD Map 2\n3.000 Gold\nLuck x3")
+    egg_stand(ws, "GoldEggStand1", -40, 44, (255, 205, 60),
+              (255, 110, 190), "Telur GOLD Map 1\n2.400 Gold\nNaga Emas 1,5-1,7x")
+    egg_stand(ws, "GoldEggStand2", -58, -156, (255, 205, 60),
+              (120, 220, 255), "Telur GOLD Map 2\n4.800 Gold\nNaga Emas 1,5-1,7x")
     egg_stand(ws, "HomeGoldEggStand1", hx - 15, -14, (255, 205, 60),
-              (255, 110, 190), "Telur GOLD Map 1\n1.500 Gold")
+              (255, 110, 190), "Telur GOLD Map 1\n2.400 Gold")
     egg_stand(ws, "HomeGoldEggStand2", hx + 15, -14, (255, 205, 60),
-              (120, 220, 255), "Telur GOLD Map 2\n3.000 Gold")
-    home_eggs = [(3, (255, 120, 60), "1.200", "6.000"),
-                 (4, (70, 190, 235), "2.400", "12.000"),
-                 (5, (255, 235, 200), "4.800", "24.000"),
-                 (6, (160, 120, 255), "9.600", "48.000")]
+              (120, 220, 255), "Telur GOLD Map 2\n4.800 Gold")
+    home_eggs = [(3, (255, 120, 60), "1.200", "9.600"),
+                 (4, (70, 190, 235), "2.400", "19.200"),
+                 (5, (255, 235, 200), "4.800", "38.400"),
+                 (6, (160, 120, 255), "9.600", "76.800")]
     for i, (map_id, color, price, gold_price) in enumerate(home_eggs):
         egg_stand(ws, f"HomeEggStand{map_id}", hx - 45 + i * 30, -38,
                   color, (255, 255, 255),
@@ -2060,17 +2222,21 @@ def build_workspace():
         cols = 6
         rows = max(1, (count - 2 + cols) // cols)
         for i in range(count - 1):
-            gx = -60 + (i % cols) * 24 + ((i * 37) % 7) - 3
-            gz = cz - 33 - (i // cols) * (22 / max(1, rows - 1)) \
+            gx = -70 + (i % cols) * 28 + ((i * 37) % 7) - 3
+            gz = cz + 2 - (i // cols) * (64 / max(1, rows - 1)) \
                 - ((i * 23) % 5)
-            spots.append((max(-66, min(66, gx)),
-                          max(cz - 57, min(cz - 30, gz))))
+            spots.append((max(-74, min(74, gx)),
+                          max(cz - 64, min(cz + 4, gz))))
         for i, (x, z) in enumerate(spots, 1):
             minions.add(part(
                 f"Minion{map_id}_{i}", (2.0, 2.4, 2.0), (x, 1.2, z),
                 (120, 190, 130), "SmoothPlastic", "Ball",
                 can_collide=False,
-                children=[mesh_part("Visual", "minion", x, z, 2.75)] + [
+                # 0.0.35: kaki visual di permukaan lantai farming
+                # (Map 1 ubin 0,56; map lain FarmFloor 0,18).
+                children=[mesh_part("Visual", f"minion{map_id}", x, z, 2.75,
+                                    base_y=0.56 if map_id == 1
+                                    else 0.18)] + [
                     int_value("MaxHealth", round(90 * hp_mult)),
                     int_value("RewardGold", round(45 * gold_mult)),
                     int_value("RewardGems", 0),
@@ -2080,10 +2246,11 @@ def build_workspace():
                     int_value("Damage", round(6 * hp_mult)),
                 ]))
         minions.add(part(
-            f"MinionElite{map_id}", (3.0, 3.7, 3.0), (-48, 1.85, cz - 54),
+            f"MinionElite{map_id}", (3.0, 3.7, 3.0), (-60, 1.85, cz - 58),
             (165, 110, 235), "SmoothPlastic", "Ball", can_collide=False,
-            children=[mesh_part("Visual", "minion_elite", -48, cz - 54,
-                                4)] + [
+            children=[mesh_part("Visual", f"minion_elite{map_id}", -60, cz - 58,
+                                4, base_y=0.56 if map_id == 1
+                                else 0.18)] + [
                 int_value("MaxHealth", round(90 * hp_mult)),
                 int_value("RewardGold", round(45 * gold_mult)),
                 int_value("RewardGems", 0),
@@ -2110,7 +2277,7 @@ def build_workspace():
     for mid, cz in [(1, 0), (2, -200), (3, -400), (4, -600),
                     (5, -800), (6, -1000)]:
         accent, floor = farm_themes[mid]
-        x1, x2, z1, z2 = -72, 72, cz - 60, cz - 26
+        x1, x2, z1, z2 = -80, 80, cz - 70, cz + 10  # 0.0.39: 160x80=52% map
         # Lantai area farming + garis tema di tepi dalam.
         ws.add(part(f"FarmFloor{mid}", (x2 - x1, 0.18, z2 - z1),
                     (0, 0.09, (z1 + z2) / 2), floor, "SmoothPlastic",
@@ -2188,6 +2355,8 @@ def build_workspace():
     extra_maps(ws)
     rebuild033(ws)
     rebuild034(ws)  # 0.0.34 rombak Map 1 referensi Pet Simulator
+    ornaments035(ws)  # 0.0.35 ornamen tema per map (tugas D)
+    props039(ws)  # 0.0.39 ornamen alam + mesin gold World 4
     return ws
 
 
@@ -2260,7 +2429,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.34")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.39")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),
@@ -2380,12 +2549,21 @@ def build_place():
     ])
 
     dragon_templates = Item("Folder", "DragonTemplates", children=[
-        Item("Model", f"DragonTemplate{i}", children=[
-            mesh_part("Body", f"dragon{i}", 0, 0, 3.2, center_y=0),
-        ]) for i in range(1, 7)
+        dragon_template(f"dragon{i}", f"DragonTemplate{i}")
+        for i in range(1, 7)
+    ] + [
+        dragon_template("dragon_secret", "DragonTemplateSecret"),
+        dragon_template("dragon_god", "DragonTemplateGod"),
+    ] + [
+        dragon_template39(mid, rk)
+        for mid in range(1, 7) for rk in RARITY_KEYS39
+    ])
+    minion_templates = Item("Folder", "MinionTemplates", children=[
+        minion_template39(mid, rk)
+        for mid in range(1, 7) for rk in MINION_RARITIES39
     ])
     server_storage = Item("ServerStorage", "ServerStorage",
-                          children=[dragon_templates])
+                          children=[dragon_templates, minion_templates])
     services = [build_workspace(), lighting, replicated, server_scripts,
                 starter_gui, starter_player, server_storage]
     body = "\n".join(service.render(1) for service in services)

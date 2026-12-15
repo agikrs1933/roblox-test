@@ -23,13 +23,13 @@ GameConfig.BaseRebirthCost = 75000
 GameConfig.RebirthCostGrowth = 3
 
 function GameConfig.RebirthCostForCount(rebirths)
-	local count = math.clamp(
-		math.floor(tonumber(rebirths) or 0), 0, 10000)
+	local count = math.clamp(math.floor(tonumber(rebirths) or 0), 0, 10000)
 	-- Cap 1e15 mencegah inf pada Rebirth sangat tinggi/korup;
 	-- jauh di atas biaya yang bisa dicapai ekonomi normal.
-	return math.min(1000000000000000, math.floor(
-		GameConfig.BaseRebirthCost
-			* (GameConfig.RebirthCostGrowth ^ count)))
+	return math.min(
+		1000000000000000,
+		math.floor(GameConfig.BaseRebirthCost * (GameConfig.RebirthCostGrowth ^ count))
+	)
 end
 
 -- Point dari Rebirth ke-n (n mulai 1): 2 + n, jadi R1=3, R2=4,
@@ -42,8 +42,7 @@ function GameConfig.RebirthPointsForCount(rebirthNumber)
 end
 
 function GameConfig.TotalRebirthPointsEarned(rebirths)
-	local count = math.clamp(
-		math.floor(tonumber(rebirths) or 0), 0, 10000)
+	local count = math.clamp(math.floor(tonumber(rebirths) or 0), 0, 10000)
 	-- Rumus tertutup sum(2+n) = 2c + c(c+1)/2, hasil sama persis
 	-- dengan loop lama tetapi data korup tidak bisa menggantung server.
 	return 2 * count + count * (count + 1) / 2
@@ -60,36 +59,60 @@ end
 -- sebelumnya terpenuhi otomatis karena naik satu-satu).
 -- LevelPercents[i] = bonus % yang ditambahkan level i.
 GameConfig.SkillTree = {
-	{ Id = "Kekayaan", Name = "Kekayaan", Icon = "●",
+	{
+		Id = "Kekayaan",
+		Name = "Kekayaan",
+		Icon = "●",
 		MaxLevel = 10,
 		LevelPercents = { 2, 3, 4, 4, 5, 5, 6, 6, 7, 8 },
 		Costs = { 1, 1, 2, 3, 4, 5, 6, 8, 10, 12 },
-		Desc = "Gold +2% s.d. +8%/level (maks +50%)" },
-	{ Id = "Kekuatan", Name = "Kekuatan", Icon = "⚔",
+		Desc = "Gold +2% s.d. +8%/level (maks +50%)",
+	},
+	{
+		Id = "Kekuatan",
+		Name = "Kekuatan",
+		Icon = "⚔",
 		MaxLevel = 10,
 		LevelPercents = { 1, 2, 3, 3, 4, 4, 5, 5, 6, 7 },
 		Costs = { 1, 1, 2, 3, 4, 5, 6, 8, 10, 12 },
-		Desc = "Damage naga +1% s.d. +7%/level (maks +40%)" },
-	{ Id = "Ketahanan", Name = "Ketahanan", Icon = "♥",
+		Desc = "Damage naga +1% s.d. +7%/level (maks +40%)",
+	},
+	{
+		Id = "Ketahanan",
+		Name = "Ketahanan",
+		Icon = "♥",
 		MaxLevel = 10,
 		LevelPercents = { 3, 4, 5, 5, 6, 6, 7, 7, 8, 9 },
 		Costs = { 1, 1, 2, 3, 4, 5, 6, 8, 10, 12 },
-		Desc = "HP naga +3% s.d. +9%/level (maks +60%)" },
-	{ Id = "Keberuntungan", Name = "Keberuntungan", Icon = "★",
+		Desc = "HP naga +3% s.d. +9%/level (maks +60%)",
+	},
+	{
+		Id = "Keberuntungan",
+		Name = "Keberuntungan",
+		Icon = "★",
 		MaxLevel = 5,
 		LevelPercents = { 2, 3, 4, 5, 6 },
 		Costs = { 1, 2, 4, 7, 10 },
-		Desc = "Luck hatch +2% s.d. +6%/level (maks x1,20)" },
-	{ Id = "PemburuGems", Name = "Pemburu Gems", Icon = "◆",
+		Desc = "Luck hatch +2% s.d. +6%/level (maks x1,20)",
+	},
+	{
+		Id = "PemburuGems",
+		Name = "Pemburu Gems",
+		Icon = "◆",
 		MaxLevel = 5,
 		LevelPercents = { 2, 3, 4, 5, 6 },
 		Costs = { 1, 2, 4, 7, 10 },
-		Desc = "Chance Gems +2% s.d. +6%/level (maks x1,20, akhir <=60%)" },
-	{ Id = "Kecepatan", Name = "Kecepatan", Icon = "»",
+		Desc = "Chance Gems +2% s.d. +6%/level (maks x1,20, akhir <=60%)",
+	},
+	{
+		Id = "Kecepatan",
+		Name = "Kecepatan",
+		Icon = "»",
 		MaxLevel = 5,
 		LevelPercents = { 1, 1, 2, 3, 3 },
 		Costs = { 1, 2, 4, 7, 10 },
-		Desc = "Kecepatan jalan +1% s.d. +3%/level (maks +10%)" },
+		Desc = "Kecepatan jalan +1% s.d. +3%/level (maks +10%)",
+	},
 }
 
 function GameConfig.GetSkill(skillId)
@@ -117,8 +140,12 @@ end
 -- 0.0.19 hard cap multiplier skill (perintah Gemini): total bonus
 -- tiap skill tidak pernah melewati batas ini walau data/level korup.
 GameConfig.SkillHardCaps = {
-	Kekayaan = 0.50, Kekuatan = 0.40, Ketahanan = 0.60,
-	Keberuntungan = 0.20, PemburuGems = 0.20, Kecepatan = 0.10,
+	Kekayaan = 0.50,
+	Kekuatan = 0.40,
+	Ketahanan = 0.60,
+	Keberuntungan = 0.20,
+	PemburuGems = 0.20,
+	Kecepatan = 0.10,
 }
 
 function GameConfig.SkillBonus(skillId, level)
@@ -126,8 +153,7 @@ function GameConfig.SkillBonus(skillId, level)
 	if not skill then
 		return 0
 	end
-	local clamped = math.clamp(
-		math.floor(tonumber(level) or 0), 0, skill.MaxLevel)
+	local clamped = math.clamp(math.floor(tonumber(level) or 0), 0, skill.MaxLevel)
 	local totalPercent = 0
 	for i = 1, clamped do
 		totalPercent += skill.LevelPercents[i] or 0
@@ -228,24 +254,65 @@ GameConfig.Rarities = {
 -- (baseplate z -90 s.d. -180), Dunia 1 di sekitar z=0, jadi karakter
 -- dengan z < -80 dianggap berada di Map 2.
 GameConfig.Maps = {
-	{ Id = 1, Name = "Dragon Meadow", PowerMultiplier = 1,
-		DifficultyMultiplier = 1, GoldDropMultiplier = 1,
-		HatchCost = 300, UnlockCost = 0 },
-	{ Id = 2, Name = "Frost Dragon Peaks", PowerMultiplier = 1.5,
-		DifficultyMultiplier = 1.8, GoldDropMultiplier = 1.2,
-		HatchCost = 600, UnlockCost = 30000, MaxZ = -80 },
-	{ Id = 3, Name = "Crimson Inferno", PowerMultiplier = 2.25,
-		DifficultyMultiplier = 3.24, GoldDropMultiplier = 1.44,
-		HatchCost = 1200, UnlockCost = 120000, MaxZ = -200 },
-	{ Id = 4, Name = "Abyssal Tides", PowerMultiplier = 3.375,
-		DifficultyMultiplier = 5.832, GoldDropMultiplier = 1.728,
-		HatchCost = 2400, UnlockCost = 480000, MaxZ = -335 },
-	{ Id = 5, Name = "Skyward Horizons", PowerMultiplier = 5.0625,
-		DifficultyMultiplier = 10.4976, GoldDropMultiplier = 2.0736,
-		HatchCost = 4800, UnlockCost = 1920000, MaxZ = -470 },
-	{ Id = 6, Name = "Stellar Nexus", PowerMultiplier = 7.59375,
-		DifficultyMultiplier = 18.89568, GoldDropMultiplier = 2.48832,
-		HatchCost = 9600, UnlockCost = 7680000, MaxZ = -605 },
+	{
+		Id = 1,
+		Name = "Dragon Meadow",
+		PowerMultiplier = 1,
+		DifficultyMultiplier = 1,
+		GoldDropMultiplier = 1,
+		HatchCost = 300,
+		UnlockCost = 0,
+	},
+	{
+		Id = 2,
+		Name = "Frost Dragon Peaks",
+		PowerMultiplier = 1.5,
+		DifficultyMultiplier = 1.8,
+		GoldDropMultiplier = 1.2,
+		HatchCost = 600,
+		UnlockCost = 30000,
+		MaxZ = -80,
+	},
+	{
+		Id = 3,
+		Name = "Crimson Inferno",
+		PowerMultiplier = 2.25,
+		DifficultyMultiplier = 3.24,
+		GoldDropMultiplier = 1.44,
+		HatchCost = 1200,
+		UnlockCost = 120000,
+		MaxZ = -200,
+	},
+	{
+		Id = 4,
+		Name = "Abyssal Tides",
+		PowerMultiplier = 3.375,
+		DifficultyMultiplier = 5.832,
+		GoldDropMultiplier = 1.728,
+		HatchCost = 2400,
+		UnlockCost = 480000,
+		MaxZ = -335,
+	},
+	{
+		Id = 5,
+		Name = "Skyward Horizons",
+		PowerMultiplier = 5.0625,
+		DifficultyMultiplier = 10.4976,
+		GoldDropMultiplier = 2.0736,
+		HatchCost = 4800,
+		UnlockCost = 1920000,
+		MaxZ = -470,
+	},
+	{
+		Id = 6,
+		Name = "Stellar Nexus",
+		PowerMultiplier = 7.59375,
+		DifficultyMultiplier = 18.89568,
+		GoldDropMultiplier = 2.48832,
+		HatchCost = 9600,
+		UnlockCost = 7680000,
+		MaxZ = -605,
+	},
 }
 
 function GameConfig.GetMap(mapId)
@@ -274,6 +341,99 @@ end
 -- Harga telur per map (x2 per map; field HatchCost di tabel Maps).
 function GameConfig.HatchCostForMap(map)
 	return (map and map.HatchCost) or 300
+end
+
+-- 0.0.39 aturan pemilik: telur GOLD = 8x harga telur normal world
+-- yang sama, isinya naga yang sama dari world itu dalam varian
+-- warna emas (flag Gold) dengan power 1,5-1,7x naga normalnya.
+-- Telur gold TIDAK lagi memberi Luck (dulu 5x harga + Luck x3).
+-- GoldPower di-roll SEKALI saat naga diperoleh lalu tersimpan di
+-- data naga, jadi power-nya stabil antar sesi.
+GameConfig.GoldEggCostMultiplier = 8
+GameConfig.GoldPowerMin = 1.5
+GameConfig.GoldPowerMax = 1.7
+GameConfig.GoldColor = Color3.fromRGB(255, 205, 60)
+GameConfig.GoldWingColor = Color3.fromRGB(255, 170, 30)
+
+function GameConfig.GoldEggCostForMap(map)
+	return GameConfig.HatchCostForMap(map) * GameConfig.GoldEggCostMultiplier
+end
+
+function GameConfig.ClampGoldPower(value)
+	local power = tonumber(value)
+	if not power or power ~= power or power == math.huge then
+		return GameConfig.GoldPowerMin
+	end
+	return math.clamp(power, GameConfig.GoldPowerMin, GameConfig.GoldPowerMax)
+end
+
+function GameConfig.RollGoldPower(randomObject)
+	return GameConfig.GoldPowerMin
+		+ randomObject:NextNumber(0, 1) * (GameConfig.GoldPowerMax - GameConfig.GoldPowerMin)
+end
+
+-- 0.0.39 mesin naga gold di World 4: 10 naga biasa identik
+-- (map + rarity sama, bukan gold/God) -> 1 naga gold rarity/map
+-- sama, GoldPower di-roll aturan yang sama. Memakai lebih sedikit
+-- boleh, tetapi chance sukses turun sebanding (jumlah/10; 10 =
+-- pasti berhasil) dan naga yang dipakai tetap terkonsumsi.
+GameConfig.GoldMachineMapId = 4
+GameConfig.GoldMachineDragonCost = 10
+
+function GameConfig.GoldMachineSuccessChance(count)
+	local used = math.clamp(math.floor(tonumber(count) or 0), 0, GameConfig.GoldMachineDragonCost)
+	return used / GameConfig.GoldMachineDragonCost
+end
+
+-- 0.0.39 pilihan jumlah hatch: saat ini 1-3 telur sekaligus.
+-- Struktur siap untuk 5/10/Max yang TERKUNCI sampai update
+-- berikutnya (dibuka via equipment/skill tree/buff); server
+-- menolak jumlah di atas MaxHatchCountNow apa pun kata klien.
+GameConfig.MaxHatchCountNow = 3
+GameConfig.HatchCountOptions = {
+	{ Count = 1, Unlocked = true },
+	{ Count = 2, Unlocked = true },
+	{ Count = 3, Unlocked = true },
+	{ Count = 5, Unlocked = false, UnlockHint = "equipment/skill/buff" },
+	{ Count = 10, Unlocked = false, UnlockHint = "equipment/skill/buff" },
+	{ Count = "Max", Unlocked = false, UnlockHint = "equipment/skill/buff" },
+}
+
+function GameConfig.IsHatchCountAllowed(count)
+	return type(count) == "number"
+		and count == count
+		and count == math.floor(count)
+		and count >= 1
+		and count <= GameConfig.MaxHatchCountNow
+end
+
+-- Kunci template naga baru: DragonTemplate{map}_{rarityKey}
+-- (basic..secret; God: god_normal/god_limited/god_exclusive).
+function GameConfig.RarityKey(rarityName, godVariant)
+	if rarityName == "God" then
+		local variant = tostring(godVariant or "Normal"):lower()
+		if variant ~= "normal" and variant ~= "limited" and variant ~= "exclusive" then
+			variant = "normal"
+		end
+		return "god_" .. variant
+	end
+	return tostring(rarityName or "Basic"):lower()
+end
+
+-- Warna napas elemen per map asal naga (daun/es/api/air/petir/
+-- galaksi), dipakai server + AnimClient agar selalu sama.
+GameConfig.ElementColors = {
+	Color3.fromRGB(110, 230, 120),
+	Color3.fromRGB(150, 225, 255),
+	Color3.fromRGB(255, 120, 45),
+	Color3.fromRGB(70, 200, 255),
+	Color3.fromRGB(255, 225, 90),
+	Color3.fromRGB(200, 130, 255),
+}
+
+function GameConfig.ElementColorForMap(mapId)
+	local id = math.clamp(math.floor(tonumber(mapId) or 1), 1, 6)
+	return GameConfig.ElementColors[id]
 end
 
 -- Biaya membuka map (x4 per map sejak 0.0.19; field UnlockCost).

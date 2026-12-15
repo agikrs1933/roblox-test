@@ -74,7 +74,7 @@ missionLabel.TextWrapped = true
 reveal.ZIndex = 20
 local versionLabel = topBar:FindFirstChild("VersionLabel")
 if versionLabel then
-	versionLabel.Text = "v0.0.34"
+	versionLabel.Text = "v0.0.39"
 end
 
 -- 0.0.19 indikator session lock: hijau = data terkunci aman di
@@ -120,40 +120,49 @@ local function polishSideButton(button)
 	local gradient = Instance.new("UIGradient")
 	gradient.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, color),
-		ColorSequenceKeypoint.new(1, Color3.new(math.max(0, color.R - 0.28), math.max(0, color.G - 0.28), math.max(0, color.B - 0.28))),
+		ColorSequenceKeypoint.new(
+			1,
+			Color3.new(
+				math.max(0, color.R - 0.28),
+				math.max(0, color.G - 0.28),
+				math.max(0, color.B - 0.28)
+			)
+		),
 	})
 	gradient.Rotation = 90
 	gradient.Parent = button
 	local baseSize, basePos = button.Size, button.Position
 	button.MouseButton1Down:Connect(function()
-		TweenService:Create(button, TweenInfo.new(0.09, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.new(0, 118, 0, 42), Position = UDim2.new(1, -131, 0.5, basePos.Y.Offset + 2) }):Play()
+		TweenService
+			:Create(button, TweenInfo.new(0.09, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+				Size = UDim2.new(0, baseSize.X.Offset - 6, 0, baseSize.Y.Offset - 4),
+				Position = UDim2.new(1, basePos.X.Offset + 3, 0.5, basePos.Y.Offset + 2),
+			})
+			:Play()
 	end)
 	button.MouseButton1Up:Connect(function()
-		TweenService:Create(button, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = baseSize, Position = basePos }):Play()
+		TweenService:Create(
+			button,
+			TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Size = baseSize, Position = basePos }
+		):Play()
 	end)
 end
 
 local function addButtonCaption(button, text)
-	button.Text = text -- 0.0.33 pill target: label di dalam tombol
-	if true then return button end
-	local caption = Instance.new("TextLabel")
-	caption.Name = "Caption"
-	caption.AnchorPoint = Vector2.new(0.5, 0)
-	caption.Position = UDim2.new(0.5, 0, 1, 1)
-	caption.Size = UDim2.new(1, 10, 0, 17)
-	caption.BackgroundColor3 = Color3.fromRGB(30, 34, 64)
-	caption.BackgroundTransparency = 0.18
-	caption.Font = Enum.Font.FredokaOne
-	caption.TextSize = 14 -- 0.0.25 min 14px (Antigravity)
-	caption.TextColor3 = Color3.fromRGB(255, 255, 255)
-	caption.TextStrokeTransparency = 0.25
-	caption.Text = text
-	caption.ZIndex = 11
-	caption.Parent = button
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
-	corner.Parent = caption
-	return caption
+	-- 0.0.35: label DI DALAM tombol, putih tebal stroke gelap
+	-- penuh, ukuran 18. Dulu fitToScreen menyusutkan tombol jadi
+	-- kotak 44-58px dengan teks 11-14px putih tanpa stroke di
+	-- atas warna terang -> tulisan tidak terlihat di HP.
+	button.Text = text
+	button.TextColor3 = Color3.fromRGB(255, 255, 255)
+	button.TextStrokeColor3 = Color3.fromRGB(25, 25, 45)
+	button.TextStrokeTransparency = 0
+	button.Font = Enum.Font.FredokaOne
+	button.TextSize = 18
+	button.TextWrapped = false
+	button.AutoButtonColor = true
+	return button
 end
 
 local function refresh()
@@ -167,26 +176,40 @@ local function refresh()
 	powerLabel.Text = "⚔" .. formatNumber(power)
 
 	-- Panel misi: tujuan berikutnya selalu jelas.
-	local info = "🐲" .. equipped .. "/" .. Config.MaxEquippedDragons
-		.. " (total " .. count .. ") Gold x"
+	local info = "🐲"
+		.. equipped
+		.. "/"
+		.. Config.MaxEquippedDragons
+		.. " (total "
+		.. count
+		.. ") Gold x"
 		.. string.format("%.2f", multiplier):gsub("0+$", ""):gsub("%.$", "")
-		.. " ♻" .. (player:GetAttribute("RebirthPoints") or 0) .. "pt"
+		.. " ♻"
+		.. (player:GetAttribute("RebirthPoints") or 0)
+		.. "pt"
 	local firstEggCost = Config.HatchCostForMap(Config.GetMap(1))
 	local map2Cost = Config.UnlockCostForMap(Config.GetMap(2))
 	if count <= 1 and gold.Value < firstEggCost then
 		missionLabel.Text = "★ Lawan minion: "
-			.. formatNumber(gold.Value) .. "/"
-			.. formatNumber(firstEggCost) .. " Gold\n" .. info
+			.. formatNumber(gold.Value)
+			.. "/"
+			.. formatNumber(firstEggCost)
+			.. " Gold\n"
+			.. info
 	elseif count <= 1 then
 		missionLabel.Text = "★ Tetaskan telur di stand pink!\n" .. info
 	elseif gold.Value < map2Cost then
 		missionLabel.Text = "★ Buka Map 2: "
-			.. formatNumber(gold.Value) .. "/"
-			.. formatNumber(map2Cost) .. "\n" .. info
+			.. formatNumber(gold.Value)
+			.. "/"
+			.. formatNumber(map2Cost)
+			.. "\n"
+			.. info
 	elseif rebirths.Value < 1 then
 		missionLabel.Text = "★ Rebirth: "
 			.. formatNumber(Config.RebirthCostForCount(rebirths.Value))
-			.. " Gold\n" .. info
+			.. " Gold\n"
+			.. info
 	else
 		missionLabel.Text = "★ Kejar Secret & Map 6!\n" .. info
 	end
@@ -204,8 +227,11 @@ refresh()
 
 local notifyToken = 0
 local revealToken = 0
+-- 0.0.39 reveal hatch 1-3 telur diantrekan satu-satu.
+local revealQueue = {}
+local revealBusy = false
 
-local function showReveal(dragonName, rarityName, power, color)
+local function displayReveal(dragonName, rarityName, power, color)
 	revealToken += 1
 	local token = revealToken
 	revealName.Text = tostring(dragonName)
@@ -221,13 +247,155 @@ local function showReveal(dragonName, rarityName, power, color)
 	reveal.Visible = true
 	-- Animasi pop: membesar dari kecil dengan pantulan.
 	reveal.Size = UDim2.new(0, 200, 0, 76)
-	local tween = TweenService:Create(reveal,
+	local tween = TweenService:Create(
+		reveal,
 		TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-		{ Size = UDim2.new(0, 380, 0, 144) })
+		{ Size = UDim2.new(0, 380, 0, 144) }
+	)
 	tween:Play()
-	task.delay(3.2, function()
+	task.delay(2.6, function()
 		if revealToken == token then
 			reveal.Visible = false
+		end
+	end)
+end
+
+local function showReveal(dragonName, rarityName, power, color)
+	table.insert(revealQueue, { dragonName, rarityName, power, color })
+	if revealBusy then
+		return
+	end
+	revealBusy = true
+	task.spawn(function()
+		while #revealQueue > 0 do
+			local item = table.remove(revealQueue, 1)
+			displayReveal(item[1], item[2], item[3], item[4])
+			task.wait(2.7)
+		end
+		revealBusy = false
+	end)
+end
+
+-- 0.0.39 animasi telur retak di klien: 1-3 telur bergoyang,
+-- garis retak muncul bertahap, kilatan, lalu menghilang sebelum
+-- reveal naga tampil. Murni visual lokal, hemat (frame UI).
+local crackFrame = Instance.new("Frame")
+crackFrame.Name = "HatchCrackAnim"
+crackFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+crackFrame.Position = UDim2.new(0.5, 0, 0.42, 0)
+crackFrame.Size = UDim2.new(0, 330, 0, 170)
+crackFrame.BackgroundTransparency = 1
+crackFrame.Visible = false
+crackFrame.ZIndex = 19
+crackFrame.Parent = gui
+local crackToken = 0
+local function playHatchCrack(count, isGold)
+	crackToken += 1
+	local token = crackToken
+	for _, child in ipairs(crackFrame:GetChildren()) do
+		child:Destroy()
+	end
+	local eggs = {}
+	local total = math.clamp(math.floor(tonumber(count) or 1), 1, 3)
+	for index = 1, total do
+		local egg = Instance.new("Frame")
+		egg.Name = "CrackingEgg" .. index
+		egg.AnchorPoint = Vector2.new(0.5, 0.5)
+		egg.Position = UDim2.new(0.5, (index - (total + 1) / 2) * 104, 0.5, 0)
+		egg.Size = UDim2.new(0, 76, 0, 104)
+		egg.BackgroundColor3 = isGold and Config.GoldColor or Color3.fromRGB(255, 183, 213)
+		egg.BorderSizePixel = 0
+		egg.ZIndex = 19
+		egg.Parent = crackFrame
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = egg
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = isGold and Config.GoldWingColor or Color3.fromRGB(255, 255, 255)
+		stroke.Thickness = 3
+		stroke.Parent = egg
+		for spotIndex, spotPos in ipairs({
+			{ 0.32, 0.3 },
+			{ 0.68, 0.52 },
+			{ 0.42, 0.74 },
+		}) do
+			local spot = Instance.new("Frame")
+			spot.AnchorPoint = Vector2.new(0.5, 0.5)
+			spot.Position = UDim2.new(spotPos[1], 0, spotPos[2], 0)
+			spot.Size = UDim2.new(0, 16, 0, 12)
+			spot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			spot.BackgroundTransparency = 0.25
+			spot.BorderSizePixel = 0
+			spot.ZIndex = 20
+			spot.Parent = egg
+			local spotCorner = Instance.new("UICorner")
+			spotCorner.CornerRadius = UDim.new(0.5, 0)
+			spotCorner.Parent = spot
+		end
+		if isGold then
+			local crown = Instance.new("TextLabel")
+			crown.AnchorPoint = Vector2.new(0.5, 1)
+			crown.Position = UDim2.new(0.5, 0, 0, 6)
+			crown.Size = UDim2.new(0, 44, 0, 26)
+			crown.BackgroundTransparency = 1
+			crown.Font = Enum.Font.FredokaOne
+			crown.TextSize = 24
+			crown.Text = "♛"
+			crown.TextColor3 = Config.GoldWingColor
+			crown.ZIndex = 21
+			crown.Parent = egg
+		end
+		local cracks = {}
+		for crackIndex = 1, 3 do
+			local line = Instance.new("Frame")
+			line.AnchorPoint = Vector2.new(0.5, 0.5)
+			line.Position = UDim2.new(0.5, 0, 0.28 + crackIndex * 0.18, 0)
+			line.Size = UDim2.new(0, 58, 0, 4)
+			line.Rotation = crackIndex % 2 == 0 and 24 or -24
+			line.BackgroundColor3 = Color3.fromRGB(70, 50, 80)
+			line.BorderSizePixel = 0
+			line.Visible = false
+			line.ZIndex = 21
+			line.Parent = egg
+			table.insert(cracks, line)
+		end
+		table.insert(eggs, { Egg = egg, Cracks = cracks })
+	end
+	crackFrame.Visible = true
+	task.spawn(function()
+		for step = 1, 12 do
+			if crackToken ~= token then
+				return
+			end
+			for index, entry in ipairs(eggs) do
+				entry.Egg.Rotation = math.sin(step * 1.7 + index) * step * 1.6
+				entry.Egg.Position = UDim2.new(
+					0.5,
+					(index - (total + 1) / 2) * 104,
+					0.5,
+					-math.abs(math.sin(step + index)) * step * 0.7
+				)
+				if step >= 6 then
+					local shown = math.min(3, step - 5)
+					for crackIndex = 1, shown do
+						entry.Cracks[crackIndex].Visible = true
+					end
+				end
+			end
+			task.wait(0.08)
+		end
+		-- Kilatan retak penuh lalu telur pecah menghilang.
+		for _, entry in ipairs(eggs) do
+			entry.Egg.BackgroundColor3 = Color3.fromRGB(255, 250, 220)
+			TweenService:Create(
+				entry.Egg,
+				TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				{ Size = UDim2.new(0, 104, 0, 132), BackgroundTransparency = 1 }
+			):Play()
+		end
+		task.wait(0.3)
+		if crackToken == token then
+			crackFrame.Visible = false
 		end
 	end)
 end
@@ -249,14 +417,19 @@ local function showNotify(message, color)
 	end)
 end
 
-notifyRemote.OnClientEvent:Connect(function(message, color, kind,
-	dragonName, rarityName, power)
-	if kind == "hatch" then
-		showReveal(dragonName, rarityName, power, color)
-		return
+notifyRemote.OnClientEvent:Connect(
+	function(message, color, kind, dragonName, rarityName, power, extra)
+		if kind == "hatchAnim" then
+			playHatchCrack(dragonName, extra == true)
+			return
+		end
+		if kind == "hatch" then
+			showReveal(dragonName, rarityName, power, extra == true and Config.GoldColor or color)
+			return
+		end
+		showNotify(message, color)
 	end
-	showNotify(message, color)
-end)
+)
 
 -- ScrollingFrame panel: isi panel bisa digeser di layar pendek,
 -- tombol tetap >=44px, tidak dipaksa mengecil/terpotong.
@@ -278,12 +451,12 @@ end
 local shopRemote = ReplicatedStorage:WaitForChild("GemShop")
 local shopButton = Instance.new("TextButton")
 shopButton.Name = "ShopButton"
-shopButton.Size = UDim2.new(0, 128, 0, 46)
-shopButton.Position = UDim2.new(1, -136, 0.5, -46)
+shopButton.Size = UDim2.new(0, 104, 0, 46)
+shopButton.Position = UDim2.new(1, -112, 0.5, -46)
 shopButton.BackgroundColor3 = Color3.fromRGB(250, 150, 45)
 shopButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 shopButton.Font = Enum.Font.FredokaOne
-shopButton.TextSize = 15
+shopButton.TextSize = 18
 shopButton.Text = "Toko"
 addButtonCaption(shopButton, "Toko")
 shopButton.TextWrapped = true
@@ -304,9 +477,9 @@ shopPanel.Name = "ShopPanel"
 shopPanel.Size = UDim2.new(0, 238, 0, 282)
 shopPanel.Position = UDim2.new(1, -384, 1, -332)
 shopPanel.BackgroundColor3 = Color3.fromRGB(38, 42, 74)
-shopPanel.BackgroundTransparency = 0.08
+shopPanel.BackgroundTransparency = 0.02
 shopPanel.Visible = false
-shopPanel.ZIndex = 5
+shopPanel.ZIndex = 15
 shopPanel.Parent = gui
 local panelCorner = Instance.new("UICorner")
 panelCorner.CornerRadius = UDim.new(0, 14)
@@ -316,7 +489,7 @@ local shopTitle = Instance.new("TextLabel")
 shopTitle.Size = UDim2.new(1, 0, 0, 34)
 shopTitle.BackgroundTransparency = 1
 shopTitle.Font = Enum.Font.FredokaOne
-shopTitle.TextSize = 18
+shopTitle.TextSize = 20
 shopTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 shopTitle.Text = "TOKO GEMS (plaza)"
 shopTitle.Parent = shopPanel
@@ -332,12 +505,12 @@ local shopItems = {
 }
 for index, item in ipairs(shopItems) do
 	local button = Instance.new("TextButton")
-	button.Size = UDim2.new(1, -12, 0, 44)
-	button.Position = UDim2.new(0, 6, 0, (index - 1) * 50)
+	button.Size = UDim2.new(1, -12, 0, 54)
+	button.Position = UDim2.new(0, 6, 0, (index - 1) * 60)
 	button.BackgroundColor3 = Color3.fromRGB(90, 100, 190)
 	button.TextColor3 = Color3.fromRGB(255, 255, 255)
 	button.Font = Enum.Font.GothamBold
-	button.TextSize = 13
+	button.TextSize = 16
 	button.TextWrapped = true
 	button.Text = item[2]
 	button.Parent = shopScroll
@@ -354,20 +527,22 @@ stockLabel.Size = UDim2.new(1, -20, 0, 26)
 stockLabel.Position = UDim2.new(0, 10, 1, -30)
 stockLabel.BackgroundTransparency = 1
 stockLabel.Font = Enum.Font.GothamBold
-stockLabel.TextSize = 13
+stockLabel.TextSize = 16
 stockLabel.TextColor3 = Color3.fromRGB(210, 225, 255)
 stockLabel.TextWrapped = true
 stockLabel.Parent = shopPanel
 local function refreshStock()
 	local owned = player:GetAttribute("AutoHatchOwned") == true
 	local autoOn = player:GetAttribute("AutoHatch") == true
-	stockLabel.Text = "Potion: " .. (player:GetAttribute("LuckPotions") or 0)
-		.. " | Slot +" .. (player:GetAttribute("ExtraSlots") or 0)
-		.. " | Auto: " .. (autoOn and "ON" or "OFF")
+	stockLabel.Text = "Potion: "
+		.. (player:GetAttribute("LuckPotions") or 0)
+		.. " | Slot +"
+		.. (player:GetAttribute("ExtraSlots") or 0)
+		.. " | Auto: "
+		.. (autoOn and "ON" or "OFF")
 	if shopButtons.BuyAutoHatch then
 		shopButtons.BuyAutoHatch.Text = owned
-			and ("Hatch Otomatis: " .. (autoOn and "ON" or "OFF")
-				.. " (ketuk toggle, gratis)")
+				and ("Hatch Otomatis: " .. (autoOn and "ON" or "OFF") .. " (ketuk toggle, gratis)")
 			or "Hatch Otomatis — 200 Gems"
 	end
 end
@@ -381,12 +556,12 @@ refreshStock()
 local skillRemote = ReplicatedStorage:WaitForChild("SkillTree")
 local skillButton = Instance.new("TextButton")
 skillButton.Name = "SkillButton"
-skillButton.Size = UDim2.new(0, 128, 0, 46)
-skillButton.Position = UDim2.new(1, -136, 0.5, 6)
+skillButton.Size = UDim2.new(0, 104, 0, 46)
+skillButton.Position = UDim2.new(1, -112, 0.5, 6)
 skillButton.BackgroundColor3 = Color3.fromRGB(55, 150, 250)
 skillButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 skillButton.Font = Enum.Font.FredokaOne
-skillButton.TextSize = 15
+skillButton.TextSize = 18
 skillButton.Text = "Skill"
 addButtonCaption(skillButton, "Skill")
 skillButton.TextWrapped = true
@@ -407,9 +582,9 @@ skillPanel.Name = "SkillPanel"
 skillPanel.Size = UDim2.new(0, 254, 0, 352)
 skillPanel.Position = UDim2.new(1, -400, 1, -402)
 skillPanel.BackgroundColor3 = Color3.fromRGB(30, 44, 66)
-skillPanel.BackgroundTransparency = 0.08
+skillPanel.BackgroundTransparency = 0.02
 skillPanel.Visible = false
-skillPanel.ZIndex = 5
+skillPanel.ZIndex = 15
 skillPanel.Parent = gui
 local skillPanelCorner = Instance.new("UICorner")
 skillPanelCorner.CornerRadius = UDim.new(0, 14)
@@ -419,7 +594,7 @@ local skillTitle = Instance.new("TextLabel")
 skillTitle.Size = UDim2.new(1, 0, 0, 30)
 skillTitle.BackgroundTransparency = 1
 skillTitle.Font = Enum.Font.FredokaOne
-skillTitle.TextSize = 17
+skillTitle.TextSize = 20
 skillTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 skillTitle.Text = "SKILL TREE"
 skillTitle.Parent = skillPanel
@@ -429,22 +604,22 @@ pointsLabel.Size = UDim2.new(1, -16, 0, 22)
 pointsLabel.Position = UDim2.new(0, 8, 0, 28)
 pointsLabel.BackgroundTransparency = 1
 pointsLabel.Font = Enum.Font.GothamBold
-pointsLabel.TextSize = 13
+pointsLabel.TextSize = 16
 pointsLabel.TextColor3 = Color3.fromRGB(150, 255, 220)
 pointsLabel.TextWrapped = true
 pointsLabel.Parent = skillPanel
-local skillScroll = panelScroll(skillPanel, 52, 48)
+local skillScroll = panelScroll(skillPanel, 56, 62)
 
 local skillRows = {}
 for index, skill in ipairs(Config.SkillTree) do
 	local button = Instance.new("TextButton")
 	button.Name = "Skill_" .. skill.Id
-	button.Size = UDim2.new(1, -12, 0, 52)
-	button.Position = UDim2.new(0, 6, 0, (index - 1) * 57)
+	button.Size = UDim2.new(1, -12, 0, 66)
+	button.Position = UDim2.new(0, 6, 0, (index - 1) * 71)
 	button.BackgroundColor3 = Color3.fromRGB(62, 110, 170)
 	button.TextColor3 = Color3.fromRGB(255, 255, 255)
 	button.Font = Enum.Font.GothamBold
-	button.TextSize = 12
+	button.TextSize = 16
 	button.TextWrapped = true
 	button.Parent = skillScroll
 	local corner = Instance.new("UICorner")
@@ -457,11 +632,11 @@ for index, skill in ipairs(Config.SkillTree) do
 end
 
 local totalsLabel = Instance.new("TextLabel")
-totalsLabel.Size = UDim2.new(1, -16, 0, 42)
-totalsLabel.Position = UDim2.new(0, 8, 1, -46)
+totalsLabel.Size = UDim2.new(1, -16, 0, 54)
+totalsLabel.Position = UDim2.new(0, 8, 1, -58)
 totalsLabel.BackgroundTransparency = 1
 totalsLabel.Font = Enum.Font.GothamBold
-totalsLabel.TextSize = 11
+totalsLabel.TextSize = 16
 totalsLabel.TextWrapped = true
 totalsLabel.TextColor3 = Color3.fromRGB(210, 225, 255)
 totalsLabel.Parent = skillPanel
@@ -476,28 +651,33 @@ local function refreshSkills()
 		local cost = Config.SkillUpgradeCost(skill.Id, level)
 		local nextPercent = Config.SkillNextLevelPercent(skill.Id, level)
 		local button = skillRows[skill.Id]
-		button.Text = skill.Icon .. " " .. skill.Name
-			.. "  Lv " .. level .. "/" .. skill.MaxLevel
-			.. "  (+" .. math.floor(bonus * 100 + 0.5) .. "%)\n"
+		button.Text = skill.Icon
+			.. " "
+			.. skill.Name
+			.. "  Lv "
+			.. level
+			.. "/"
+			.. skill.MaxLevel
+			.. "  (+"
+			.. math.floor(bonus * 100 + 0.5)
+			.. "%)\n"
 			.. skill.Desc
-			.. (cost and ("  |  Naik +" .. nextPercent
-				.. "% · Biaya " .. cost .. " pt") or "  |  MAKS")
+			.. (
+				cost and ("  |  Naik +" .. nextPercent .. "% · Biaya " .. cost .. " pt")
+				or "  |  MAKS"
+			)
 		button.BackgroundColor3 = cost
-			and (points >= cost and Color3.fromRGB(46, 150, 110)
-				or Color3.fromRGB(62, 110, 170))
+				and (points >= cost and Color3.fromRGB(46, 150, 110) or Color3.fromRGB(62, 110, 170))
 			or Color3.fromRGB(120, 100, 40)
-		table.insert(totals, skill.Name .. " +"
-			.. math.floor(bonus * 100 + 0.5) .. "%")
+		table.insert(totals, skill.Name .. " +" .. math.floor(bonus * 100 + 0.5) .. "%")
 	end
 	totalsLabel.Text = "Total: " .. table.concat(totals, " · ")
 end
 player:GetAttributeChangedSignal("RebirthPoints"):Connect(refreshSkills)
 for _, skill in ipairs(Config.SkillTree) do
-	player:GetAttributeChangedSignal("Skill_" .. skill.Id)
-		:Connect(refreshSkills)
+	player:GetAttributeChangedSignal("Skill_" .. skill.Id):Connect(refreshSkills)
 end
 refreshSkills()
-
 
 -- ===== UI 0.0.14: tombol besar berikon sisi kanan (mockup orisinal
 -- 0.0.13 diterapkan penuh): Naga, Telur, Toko, Skill, Rebirth. =====
@@ -507,13 +687,15 @@ local rebirthRemote = ReplicatedStorage:WaitForChild("RequestRebirth")
 local function sideButton(name, text, color, yOffset)
 	local button = Instance.new("TextButton")
 	button.Name = name
-	button.Size = UDim2.new(0, 128, 0, 46)
-	button.Position = UDim2.new(1, -136, 0.5, yOffset)
+	button.Size = UDim2.new(0, 104, 0, 46)
+	button.Position = UDim2.new(1, -112, 0.5, yOffset)
 	button.BackgroundColor3 = color
 	button.TextColor3 = Color3.fromRGB(255, 255, 255)
 	button.Font = Enum.Font.FredokaOne
-	button.TextSize = 20
-	button.TextWrapped = true
+	button.TextSize = 18
+	button.TextStrokeColor3 = Color3.fromRGB(25, 25, 45)
+	button.TextStrokeTransparency = 0
+	button.TextWrapped = false
 	button.Text = text
 	button.ZIndex = 10
 	button.Parent = gui
@@ -528,16 +710,32 @@ local function sideButton(name, text, color, yOffset)
 	local gradient = Instance.new("UIGradient")
 	gradient.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, color),
-		ColorSequenceKeypoint.new(1, Color3.new(math.max(0, color.R - 0.28), math.max(0, color.G - 0.28), math.max(0, color.B - 0.28))),
+		ColorSequenceKeypoint.new(
+			1,
+			Color3.new(
+				math.max(0, color.R - 0.28),
+				math.max(0, color.G - 0.28),
+				math.max(0, color.B - 0.28)
+			)
+		),
 	})
 	gradient.Rotation = 90
 	gradient.Parent = button
 	local baseSize, basePos = button.Size, button.Position
 	button.MouseButton1Down:Connect(function()
-		TweenService:Create(button, TweenInfo.new(0.09, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.new(0, 118, 0, 42), Position = UDim2.new(1, -131, 0.5, basePos.Y.Offset + 2) }):Play()
+		TweenService
+			:Create(button, TweenInfo.new(0.09, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+				Size = UDim2.new(0, baseSize.X.Offset - 6, 0, baseSize.Y.Offset - 4),
+				Position = UDim2.new(1, basePos.X.Offset + 3, 0.5, basePos.Y.Offset + 2),
+			})
+			:Play()
 	end)
 	button.MouseButton1Up:Connect(function()
-		TweenService:Create(button, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = baseSize, Position = basePos }):Play()
+		TweenService:Create(
+			button,
+			TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Size = baseSize, Position = basePos }
+		):Play()
 	end)
 	return button
 end
@@ -548,9 +746,9 @@ local function sidePanel(name, height)
 	panel.Size = UDim2.new(0, 254, 0, height)
 	panel.Position = UDim2.new(1, -400, 0.5, -height / 2)
 	panel.BackgroundColor3 = Color3.fromRGB(32, 40, 72)
-	panel.BackgroundTransparency = 0.08
+	panel.BackgroundTransparency = 0.02
 	panel.Visible = false
-	panel.ZIndex = 5
+	panel.ZIndex = 15 -- 0.0.35: panel di atas kolom tombol kanan
 	panel.Parent = gui
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 14)
@@ -563,21 +761,18 @@ local function panelTitle(panel, text)
 	title.Size = UDim2.new(1, 0, 0, 32)
 	title.BackgroundTransparency = 1
 	title.Font = Enum.Font.FredokaOne
-	title.TextSize = 17
+	title.TextSize = 20
 	title.TextColor3 = Color3.fromRGB(255, 255, 255)
 	title.Text = text
 	title.Parent = panel
 	return title
 end
 
-local dragonButton = sideButton("DragonButton", "Naga",
-	Color3.fromRGB(165, 85, 245), -150)
+local dragonButton = sideButton("DragonButton", "Naga", Color3.fromRGB(165, 85, 245), -150)
 addButtonCaption(dragonButton, "Naga")
-local eggButton = sideButton("EggButton", "Telur",
-	Color3.fromRGB(35, 185, 235), -98)
+local eggButton = sideButton("EggButton", "Telur", Color3.fromRGB(35, 185, 235), -98)
 addButtonCaption(eggButton, "Telur")
-local rebirthButton = sideButton("RebirthButton", "Rebirth",
-	Color3.fromRGB(245, 85, 120), 58)
+local rebirthButton = sideButton("RebirthButton", "Rebirth", Color3.fromRGB(245, 85, 120), 58)
 addButtonCaption(rebirthButton, "Rebirth")
 
 local dragonPanel = sidePanel("DragonPanel", 360)
@@ -589,7 +784,7 @@ dragonListLabel.Position = UDim2.new(0, 6, 0, 0)
 dragonListLabel.AutomaticSize = Enum.AutomaticSize.Y
 dragonListLabel.BackgroundTransparency = 1
 dragonListLabel.Font = Enum.Font.GothamBold
-dragonListLabel.TextSize = 13
+dragonListLabel.TextSize = 16
 dragonListLabel.TextColor3 = Color3.fromRGB(225, 240, 255)
 dragonListLabel.TextXAlignment = Enum.TextXAlignment.Left
 dragonListLabel.TextYAlignment = Enum.TextYAlignment.Top
@@ -600,76 +795,250 @@ local function refreshDragons()
 	local list = player:GetAttribute("DragonList") or ""
 	local total = player:GetAttribute("DragonCount") or 0
 	local equipped = player:GetAttribute("EquippedDragonCount") or 0
-	local lines = { "★ terpasang " .. equipped .. " · 12 terkuat dari "
-		.. total .. " naga" }
+	local lines = { "★ terpasang " .. equipped .. " · 12 terkuat dari " .. total .. " naga" }
 	local shown = 0
 	for entry in string.gmatch(list, "[^;]+") do
-		local name, rarity, power, isEquipped = string.match(entry,
-			"([^|]+)|([^|]+)|([^|]+)|?([01]?)")
+		local name, rarity, power, isEquipped, isGold =
+			string.match(entry, "([^|]+)|([^|]+)|([^|]+)|?([01]?)|?([01]?)")
 		if name then
 			shown += 1
-			table.insert(lines, (isEquipped == "1" and "★ " or "　")
-				.. name .. " [" .. rarity .. "] ⚔"
-				.. formatNumber(tonumber(power) or 0))
+			table.insert(
+				lines,
+				(isEquipped == "1" and "★ " or "　")
+					.. name
+					.. (isGold == "1" and " ★GOLD" or "")
+					.. " ["
+					.. rarity
+					.. "] ⚔"
+					.. formatNumber(tonumber(power) or 0)
+			)
 		end
 	end
 	if shown == 0 then
 		lines = { "Belum ada naga. Tetaskan telur pertamamu!" }
 	elseif total > shown then
-		table.insert(lines, "…dan " .. (total - shown)
-			.. " naga lain di koleksi")
+		table.insert(lines, "…dan " .. (total - shown) .. " naga lain di koleksi")
 	end
 	dragonListLabel.Text = table.concat(lines, "\n")
 end
 player:GetAttributeChangedSignal("DragonList"):Connect(refreshDragons)
 player:GetAttributeChangedSignal("DragonCount"):Connect(refreshDragons)
-player:GetAttributeChangedSignal("EquippedDragonCount")
-	:Connect(refreshDragons)
+player:GetAttributeChangedSignal("EquippedDragonCount"):Connect(refreshDragons)
 refreshDragons()
 
 local eggPanel = sidePanel("EggPanel", 360)
 panelTitle(eggPanel, "TELUR PER MAP")
-local eggScroll = panelScroll(eggPanel, 52, 6)
-local eggButtons = {}
-for index, map in ipairs(Config.Maps) do
+-- 0.0.39 pilihan jumlah hatch 1/2/3; 5/10/Max tampil terkunci
+-- (dibuka update berikutnya via equipment/skill/buff).
+local selectedHatchCount = 1
+local refreshEggs -- forward declaration
+local countButtons = {}
+local countRow = Instance.new("Frame")
+countRow.Name = "HatchCountRow"
+countRow.Size = UDim2.new(1, -12, 0, 44)
+countRow.Position = UDim2.new(0, 6, 0, 36)
+countRow.BackgroundTransparency = 1
+countRow.Parent = eggPanel
+for index, option in ipairs(Config.HatchCountOptions) do
 	local button = Instance.new("TextButton")
-	button.Size = UDim2.new(1, -12, 0, 44)
-	button.Position = UDim2.new(0, 6, 0, (index - 1) * 50)
-	button.BackgroundColor3 = Color3.fromRGB(200, 110, 170)
+	button.Name = "HatchCount" .. tostring(option.Count)
+	button.Size = UDim2.new(1 / #Config.HatchCountOptions, -4, 1, 0)
+	button.Position = UDim2.new((index - 1) / #Config.HatchCountOptions, 2, 0, 0)
+	button.Font = Enum.Font.FredokaOne
+	button.TextSize = 16
 	button.TextColor3 = Color3.fromRGB(255, 255, 255)
-	button.Font = Enum.Font.GothamBold
-	button.TextSize = 13
-	button.TextWrapped = true
-	button.Parent = eggScroll
-	eggButtons[map.Id] = button
+	button.TextStrokeColor3 = Color3.fromRGB(25, 25, 45)
+	button.TextStrokeTransparency = 0
+	button.Text = option.Unlocked and ("x" .. option.Count) or ("🔒" .. option.Count)
+	button.Parent = countRow
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 10)
 	corner.Parent = button
-	guardClick(button, 0.6, function()
-		hatchRemote:FireServer(map.Id)
+	countButtons[index] = button
+	guardClick(button, 0.25, function()
+		if option.Unlocked then
+			selectedHatchCount = option.Count
+			refreshEggs()
+		else
+			showNotify(
+				"Hatch x"
+					.. option.Count
+					.. " terkunci. Dibuka update berikutnya via "
+					.. "equipment/skill/buff. Saat ini maks x"
+					.. Config.MaxHatchCountNow
+					.. ".",
+				Color3.fromRGB(255, 220, 150)
+			)
+		end
 	end)
 end
 
-local function refreshEggs()
+local eggScroll = panelScroll(eggPanel, 86, 58)
+local eggButtons = {}
+local goldEggButtons = {}
+local eggRow = 0
+for _, map in ipairs(Config.Maps) do
+	for _, isGold in ipairs({ false, true }) do
+		eggRow += 1
+		local button = Instance.new("TextButton")
+		button.Size = UDim2.new(1, -12, 0, 54)
+		button.Position = UDim2.new(0, 6, 0, (eggRow - 1) * 60)
+		button.TextColor3 = Color3.fromRGB(255, 255, 255)
+		button.Font = Enum.Font.GothamBold
+		button.TextSize = 16
+		button.TextWrapped = true
+		button.Parent = eggScroll
+		if isGold then
+			goldEggButtons[map.Id] = button
+		else
+			eggButtons[map.Id] = button
+		end
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 10)
+		corner.Parent = button
+		guardClick(button, 0.6, function()
+			hatchRemote:FireServer(map.Id, isGold, selectedHatchCount)
+		end)
+	end
+end
+
+-- 0.0.39 mesin naga gold World 4 dari panel telur (server
+-- memvalidasi lokasi World 4/dekat mesin). Peluang ditampilkan
+-- sebelum konfirmasi: <10 naga = dua ketuk.
+local goldMachineRemote = ReplicatedStorage:FindFirstChild("GoldMachine")
+if not goldMachineRemote then
+	task.spawn(function()
+		goldMachineRemote = ReplicatedStorage:WaitForChild("GoldMachine", 30)
+	end)
+end
+local machineButton = Instance.new("TextButton")
+machineButton.Name = "GoldMachineButton"
+machineButton.Size = UDim2.new(1, -12, 0, 50)
+machineButton.Position = UDim2.new(0, 6, 1, -54)
+machineButton.BackgroundColor3 = Color3.fromRGB(190, 140, 30)
+machineButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+machineButton.Font = Enum.Font.GothamBold
+machineButton.TextSize = 15
+machineButton.TextWrapped = true
+machineButton.Parent = eggPanel
+local machineCorner = Instance.new("UICorner")
+machineCorner.CornerRadius = UDim.new(0, 10)
+machineCorner.Parent = machineButton
+local machineArmedAt = 0
+local function machineGroup()
+	local info = player:GetAttribute("GoldMachineInfo") or ""
+	local mapId, rarity, count, name = info:match("^(%d+)|([^|]+)|(%d+)|(.*)$")
+	return tonumber(mapId), rarity, tonumber(count) or 0, name
+end
+local function refreshMachine()
+	local mapId, rarity, count = machineGroup()
+	if count >= Config.GoldMachineDragonCost then
+		machineButton.Text = "♛ Mesin Gold (World 4): 10 "
+			.. rarity
+			.. " Map "
+			.. mapId
+			.. " → 1 GOLD (100%)"
+	elseif count >= 1 then
+		machineButton.Text = "♛ Mesin Gold (World 4): "
+			.. count
+			.. " "
+			.. rarity
+			.. " Map "
+			.. mapId
+			.. " → peluang "
+			.. math.floor(Config.GoldMachineSuccessChance(count) * 100 + 0.5)
+			.. "% (10 = 100%)"
+	else
+		machineButton.Text = "♛ Mesin Gold (World 4): 10 naga sama → 1 GOLD"
+	end
+end
+guardClick(machineButton, 0.6, function()
+	if not goldMachineRemote then
+		showNotify("Mesin Gold belum siap, coba lagi sebentar.", Color3.fromRGB(255, 220, 150))
+		return
+	end
+	local _, _, count = machineGroup()
+	if count >= Config.GoldMachineDragonCost then
+		machineArmedAt = 0
+		goldMachineRemote:FireServer()
+	elseif count >= 1 and os.clock() - machineArmedAt <= 6 and machineArmedAt > 0 then
+		machineArmedAt = 0
+		goldMachineRemote:FireServer(nil, nil, count)
+	elseif count >= 1 then
+		machineArmedAt = os.clock()
+		showNotify(
+			"Mesin Gold: pakai "
+				.. count
+				.. " naga identik = peluang "
+				.. math.floor(Config.GoldMachineSuccessChance(count) * 100 + 0.5)
+				.. "% jadi naga Gold. Naga terkonsumsi berhasil/gagal. "
+				.. "Ketuk tombol Mesin Gold lagi untuk konfirmasi. "
+				.. "Mesin ada di World 4.",
+			Color3.fromRGB(255, 230, 140)
+		)
+	else
+		goldMachineRemote:FireServer()
+	end
+end)
+player:GetAttributeChangedSignal("GoldMachineInfo"):Connect(refreshMachine)
+refreshMachine()
+
+refreshEggs = function()
+	for index, option in ipairs(Config.HatchCountOptions) do
+		local button = countButtons[index]
+		if not option.Unlocked then
+			button.BackgroundColor3 = Color3.fromRGB(85, 90, 120)
+		elseif option.Count == selectedHatchCount then
+			button.BackgroundColor3 = Color3.fromRGB(35, 185, 235)
+		else
+			button.BackgroundColor3 = Color3.fromRGB(90, 100, 190)
+		end
+	end
 	local unlocked = {}
-	for id in string.gmatch(
-		player:GetAttribute("UnlockedMaps") or "1", "[^,]+") do
+	for id in string.gmatch(player:GetAttribute("UnlockedMaps") or "1", "[^,]+") do
 		unlocked[tonumber(id) or 0] = true
 	end
 	for _, map in ipairs(Config.Maps) do
+		local cost = Config.HatchCostForMap(map) * selectedHatchCount
+		local goldCost = Config.GoldEggCostForMap(map) * selectedHatchCount
 		local button = eggButtons[map.Id]
-		local cost = Config.HatchCostForMap(map)
+		local goldButton = goldEggButtons[map.Id]
 		if unlocked[map.Id] then
-			button.BackgroundColor3 = gold.Value >= cost
-				and Color3.fromRGB(200, 110, 170)
+			button.BackgroundColor3 = gold.Value >= cost and Color3.fromRGB(200, 110, 170)
 				or Color3.fromRGB(140, 95, 130)
-			button.Text = "🥚 Map " .. map.Id .. " " .. map.Name
-				.. "\n" .. formatNumber(cost) .. " Gold"
+			button.Text = "🥚 Map "
+				.. map.Id
+				.. " "
+				.. map.Name
+				.. " x"
+				.. selectedHatchCount
+				.. "\n"
+				.. formatNumber(cost)
+				.. " Gold"
+			goldButton.BackgroundColor3 = gold.Value >= goldCost and Color3.fromRGB(205, 155, 35)
+				or Color3.fromRGB(140, 115, 70)
+			goldButton.Text = "♛ Telur GOLD Map "
+				.. map.Id
+				.. " x"
+				.. selectedHatchCount
+				.. " (8x)\n"
+				.. formatNumber(goldCost)
+				.. " Gold · naga emas x1,5-1,7"
 		else
 			button.BackgroundColor3 = Color3.fromRGB(85, 90, 120)
-			button.Text = "🔒 Map " .. map.Id .. " " .. map.Name
+			button.Text = "🔒 Map "
+				.. map.Id
+				.. " "
+				.. map.Name
 				.. "\nBuka map dulu · telur "
-				.. formatNumber(cost) .. " Gold"
+				.. formatNumber(cost)
+				.. " Gold"
+			goldButton.BackgroundColor3 = Color3.fromRGB(85, 90, 120)
+			goldButton.Text = "🔒 Telur GOLD Map "
+				.. map.Id
+				.. "\nBuka map dulu · "
+				.. formatNumber(goldCost)
+				.. " Gold"
 		end
 	end
 end
@@ -706,33 +1075,41 @@ rebirthButton.MouseButton1Click:Connect(function()
 		rebirthArmed = true
 		rebirthToken += 1
 		local token = rebirthToken
-		rebirthButton.Text = "⚠"
+		rebirthButton.Text = "Yakin?"
 		-- Konfirmasi harus jelas: biaya, Gold jadi 0, point, naga aman.
 		local cost = Config.RebirthCostForCount(rebirths.Value)
 		local points = Config.RebirthPointsForCount(rebirths.Value + 1)
-		showNotify("Rebirth? Butuh " .. formatNumber(cost)
-			.. " Gold, SEMUA Gold jadi 0, dapat +" .. points
-			.. " Rebirth Point, naga tetap aman. "
-			.. "Ketuk Rebirth lagi untuk konfirmasi.",
-			Color3.fromRGB(255, 220, 150))
+		showNotify(
+			"Rebirth? Butuh "
+				.. formatNumber(cost)
+				.. " Gold, SEMUA Gold jadi 0, dapat +"
+				.. points
+				.. " Rebirth Point, naga tetap aman. "
+				.. "Ketuk Rebirth lagi untuk konfirmasi.",
+			Color3.fromRGB(255, 220, 150)
+		)
 		task.delay(4, function()
 			-- Token: timer lama tidak boleh membatalkan arm baru.
 			if rebirthToken == token then
 				rebirthArmed = false
-				rebirthButton.Text = "♻"
+				rebirthButton.Text = "Rebirth"
 			end
 		end)
 		return
 	end
 	rebirthArmed = false
 	rebirthToken += 1
-	rebirthButton.Text = "♻"
+	rebirthButton.Text = "Rebirth"
 	rebirthRemote:FireServer()
 end)
 
 -- Tombol tutup 44x44 tiap panel (panel tidak lagi menutupi kolom
 -- tombol kanan, lihat fitToScreen di bawah).
 for _, panel in ipairs(allPanels) do
+	local panelStroke = Instance.new("UIStroke")
+	panelStroke.Color = Color3.fromRGB(255, 255, 255)
+	panelStroke.Thickness = 3
+	panelStroke.Parent = panel
 	for _, child in ipairs(panel:GetChildren()) do
 		if child:IsA("TextLabel") and child.Position.Y.Offset == 0 then
 			child.Size = UDim2.new(1, -52, 0, child.Size.Y.Offset)
@@ -745,9 +1122,11 @@ for _, panel in ipairs(allPanels) do
 	close.BackgroundColor3 = Color3.fromRGB(200, 70, 90)
 	close.TextColor3 = Color3.fromRGB(255, 255, 255)
 	close.Font = Enum.Font.FredokaOne
-	close.TextSize = 18
+	close.TextSize = 20
 	close.Text = "✕"
-	close.ZIndex = 6
+	close.TextStrokeColor3 = Color3.fromRGB(25, 25, 45)
+	close.TextStrokeTransparency = 0
+	close.ZIndex = 20
 	close.Parent = panel
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 12)
@@ -761,11 +1140,12 @@ end
 -- viewport. Sebelumnya 5 tombol 62px (total 342px) terpotong/
 -- menimpa TopBar di layar pendek, dan panel (x kanan -262) menutupi
 -- kolom tombol sehingga panel tidak bisa ditutup dari tombolnya.
-local sideButtonsInOrder = { dragonButton, eggButton, shopButton,
-	skillButton, rebirthButton }
+local sideButtonsInOrder = { dragonButton, eggButton, shopButton, skillButton, rebirthButton }
 local panelHeights = {
-	[shopPanel] = 330, [skillPanel] = 400,
-	[dragonPanel] = 360, [eggPanel] = 360,
+	[shopPanel] = 330,
+	[skillPanel] = 400,
+	[dragonPanel] = 360,
+	[eggPanel] = 360,
 }
 local function fitScale(instance)
 	local scale = instance:FindFirstChild("FitScale")
@@ -781,43 +1161,39 @@ local function fitToScreen()
 	if viewport.X < 50 or viewport.Y < 50 then
 		return
 	end
-	local buttonSize = math.clamp(
-		math.floor((viewport.Y - 120) / 5) - 22, 44, 58)
-	local step = buttonSize + 22
-	local totalHeight = step * 5 - 22
+	-- 0.0.35: tombol kanan tetap pill lebar 104x46 (92 di layar
+	-- sempit) dengan teks 18 di dalam; dulu menyusut jadi kotak
+	-- 44-58px teks 11-14px sehingga label tak terbaca.
+	local buttonW = viewport.X < 420 and 92 or 104
+	local buttonH = viewport.Y < 340 and 40 or 46
+	local step = buttonH + 8
+	local totalHeight = step * 5 - 8
 	for index, button in ipairs(sideButtonsInOrder) do
-		button.Size = UDim2.new(0, buttonSize, 0, buttonSize)
-		button.Position = UDim2.new(1, -(buttonSize + 8), 0.5,
-			-totalHeight / 2 + (index - 1) * step)
-		if button ~= rebirthButton or not rebirthArmed then
-			button.TextSize = buttonSize >= 56 and 14 or 11
-		end
+		button.Size = UDim2.new(0, buttonW, 0, buttonH)
+		button.Position = UDim2.new(1, -(buttonW + 8), 0.5, -totalHeight / 2 + (index - 1) * step)
+		button.TextSize = 18
+		button.TextStrokeColor3 = Color3.fromRGB(25, 25, 45)
+		button.TextStrokeTransparency = 0
 	end
-	-- Layar lebar: panel dibatasi 300px dan tetap di kiri kolom
-	-- tombol, jadi panel Toko tidak pernah menutupi tombol Rebirth.
-	local panelWidth = math.clamp(
-		viewport.X - buttonSize - 36, 190,
-		viewport.X >= 900 and 300 or 262)
+	-- 0.0.35: panel di kiri kolom tombol (tidak tertutup tombol),
+	-- ZIndex 15 di atas tombol, lebar dibatasi agar tetap di layar.
+	local panelWidth = math.clamp(viewport.X - buttonW - 30, 210, 300)
 	for _, panel in ipairs(allPanels) do
-		local height = math.min(panelHeights[panel] or 360,
-			math.max(180, viewport.Y - 48))
+		local height = math.min(panelHeights[panel] or 360, math.max(200, viewport.Y - 48))
+		panel.AnchorPoint = Vector2.new(1, 0.5)
 		panel.Size = UDim2.new(0, panelWidth, 0, height)
-		local top = math.max(36, (viewport.Y - height) / 2)
-		panel.Position = UDim2.new(1,
-			-(panelWidth + buttonSize + 16), 0, top)
+		panel.Position = UDim2.new(1, -(buttonW + 16), 0.5, 0)
+		panel.ZIndex = 15
 	end
 	-- Bar atas + misi tidak saling menimpa di layar sempit.
-	fitScale(topBar).Scale = math.clamp(
-		(viewport.X - 212) / 346, 0.55, 1)
+	fitScale(topBar).Scale = math.clamp((viewport.X - 212) / 346, 0.55, 1)
 	fitScale(missionLabel).Scale = viewport.X < 430 and 0.82 or 1
 	notifyLabel.AnchorPoint = Vector2.new(0.5, 0)
 	notifyLabel.Position = UDim2.new(0.5, 0, 0, 52)
-	notifyLabel.Size = UDim2.new(0,
-		math.min(430, viewport.X - 16), 0, 40)
+	notifyLabel.Size = UDim2.new(0, math.min(430, viewport.X - 16), 0, 40)
 	reveal.AnchorPoint = Vector2.new(0.5, 0.5)
 	reveal.Position = UDim2.new(0.5, 0, 0.32, 0)
-	fitScale(reveal).Scale = math.min(1,
-		(viewport.X - 24) / 380, (viewport.Y - 90) / 144)
+	fitScale(reveal).Scale = math.min(1, (viewport.X - 24) / 380, (viewport.Y - 90) / 144)
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitToScreen)
 fitToScreen()
@@ -848,7 +1224,7 @@ guideLabel.Size = UDim2.new(0, 330, 0, 44)
 guideLabel.BackgroundColor3 = Color3.fromRGB(30, 34, 64)
 guideLabel.BackgroundTransparency = 0.22
 guideLabel.Font = Enum.Font.FredokaOne
-guideLabel.TextSize = 15
+guideLabel.TextSize = 16
 guideLabel.TextWrapped = true
 guideLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 guideLabel.ZIndex = 8
@@ -865,7 +1241,9 @@ local function refreshGuide()
 		guideLabel.Visible = true
 		guideLabel.Text = "Masuk AREA FARMING, ketuk minion kecil "
 			.. "(Common) — nagamu menyerang sendiri ("
-			.. formatNumber(gold.Value) .. "/" .. formatNumber(cost)
+			.. formatNumber(gold.Value)
+			.. "/"
+			.. formatNumber(cost)
 			.. " Gold). Hindari Elite dulu!"
 	else
 		guideLabel.Visible = true
@@ -880,8 +1258,7 @@ refreshGuide()
 local function fitGuide()
 	local viewport = gui.AbsoluteSize
 	if viewport.X >= 50 then
-		guideLabel.Size = UDim2.new(0,
-			math.clamp(viewport.X - 180, 240, 420), 0, 44)
+		guideLabel.Size = UDim2.new(0, math.clamp(viewport.X - 180, 240, 420), 0, 44)
 	end
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitGuide)
@@ -969,8 +1346,7 @@ addDebugAction("Buka Semua Map", 126, "UnlockAll")
 for mapId = 1, 6 do
 	local col = (mapId - 1) % 3
 	local row = math.floor((mapId - 1) / 3)
-	addDebugAction("Map " .. mapId, 176 + row * 46,
-		"TeleportMap" .. mapId, -68 + col * 68, 62)
+	addDebugAction("Map " .. mapId, 176 + row * 46, "TeleportMap" .. mapId, -68 + col * 68, 62)
 end
 addDebugAction("Reset Data Saya", 272, "ResetData")
 local debugHint = Instance.new("TextLabel")
@@ -995,6 +1371,5 @@ local function refreshDebugVisibility()
 		debugPanel.Visible = false
 	end
 end
-player:GetAttributeChangedSignal("IsOwner")
-	:Connect(refreshDebugVisibility)
+player:GetAttributeChangedSignal("IsOwner"):Connect(refreshDebugVisibility)
 refreshDebugVisibility()
