@@ -1470,6 +1470,26 @@ def concept030(ws):
             _theme_cluster(ws,f"K30G{mid}_{side}",x2,z2,kind,accent,accent2)
 
 
+
+def progression032(ws):
+    """0.0.32 jalur progresi jelas: panah chevron neon plaza ->
+    farming -> gerbang tiap map (6 panah/map, ringan) + papan
+    info plaza. Bentuk besar terbaca, tidak menutupi layar."""
+    accents = {1:(255,130,190),2:(110,205,255),3:(255,120,55),
+               4:(80,205,240),5:(255,210,90),6:(190,140,255)}
+    for mid in range(1,7):
+        cz = (mid-1)*-200
+        accent = accents[mid]
+        # chevron mengarah -Z: plaza(cz+38) ke farming(cz) ke gerbang
+        for i, z in enumerate([cz+24, cz+12, cz-14, cz-28, cz-42, cz-54]):
+            for side in (-1,1):
+                ws.add(part(f"P32Arrow{mid}_{i}_{side}", (3.2,0.35,1.1),
+                            (side*1.35, 0.55, z), accent, "Neon",
+                            can_collide=False, rot=(0, side*38, 0)))
+        ws.children.extend(sign(f"P32Info{mid}", (-20, 4.5, cz+52),
+            f"MAP {mid}\nTelur - Farming - Gerbang\nIkuti panah warna!",
+            board=accent))
+
 def grand031(ws):
     """0.0.31 UPDATE BESAR ala Pet Simulator: plaza radial + patung
     naga pusat tiap map, medan bertingkat tepi, gerbang portal
@@ -1587,7 +1607,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.31"))
+                "Hatch A Dragon Simulator\nVersi 0.0.32"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),
@@ -1836,6 +1856,7 @@ def build_workspace():
     clean026(ws)  # 0.0.26: patch9 blob dihapus
     concept030(ws)  # 0.0.30: ornamen tema realistis terkonsep
     grand031(ws)  # 0.0.31: update besar plaza/patung/gerbang portal
+    progression032(ws)  # 0.0.32: panah progresi + info plaza
     place_mesh_props(ws)
     return ws
 
@@ -1909,7 +1930,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.31")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.32")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),
@@ -1961,7 +1982,7 @@ def build_place():
     lighting = Item("Lighting", "Lighting", [
         p_color("Ambient", (120, 130, 155)),
         p_color("OutdoorAmbient", (140, 150, 175)),
-        p_float("Brightness", 1.18),
+        p_float("Brightness", 1.22),
         p_float("ClockTime", 14.2),
         p_float("GeographicLatitude", 0),
         p_float("EnvironmentDiffuseScale", 0.6),

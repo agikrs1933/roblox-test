@@ -74,7 +74,7 @@ missionLabel.TextWrapped = true
 reveal.ZIndex = 20
 local versionLabel = topBar:FindFirstChild("VersionLabel")
 if versionLabel then
-	versionLabel.Text = "v0.0.31"
+	versionLabel.Text = "v0.0.32"
 end
 
 -- 0.0.19 indikator session lock: hijau = data terkunci aman di
@@ -909,7 +909,7 @@ local debugPanel = Instance.new("Frame")
 debugPanel.Name = "OwnerDebugPanel"
 debugPanel.AnchorPoint = Vector2.new(0, 1)
 debugPanel.Position = UDim2.new(0, 10, 1, -102)
-debugPanel.Size = UDim2.new(0, 190, 0, 172)
+debugPanel.Size = UDim2.new(0, 224, 0, 356) -- 0.0.32 +unlock/teleport
 debugPanel.BackgroundColor3 = Color3.fromRGB(30, 34, 64)
 debugPanel.BackgroundTransparency = 0.08
 debugPanel.ZIndex = 9
@@ -930,11 +930,11 @@ debugTitle.ZIndex = 10
 debugTitle.Parent = debugPanel
 
 local resetArmed = false
-local function addDebugAction(text, y, action)
+local function addDebugAction(text, y, action, xOff, wOff)
 	local button = Instance.new("TextButton")
 	button.AnchorPoint = Vector2.new(0.5, 0)
-	button.Position = UDim2.new(0.5, 0, 0, y)
-	button.Size = UDim2.new(1, -20, 0, 40)
+	button.Position = UDim2.new(0.5, xOff or 0, 0, y)
+	button.Size = UDim2.new(0, wOff or 204, 0, 40)
 	button.BackgroundColor3 = Color3.fromRGB(70, 90, 200)
 	button.Font = Enum.Font.FredokaOne
 	button.TextSize = 14
@@ -961,8 +961,27 @@ local function addDebugAction(text, y, action)
 	end)
 end
 addDebugAction("+50.000 Gold", 34, "AddGold")
-addDebugAction("Hatch Instan", 80, "InstantHatch")
-addDebugAction("Reset Data Saya", 126, "ResetData")
+addDebugAction("Hatch Instan (gratis)", 80, "InstantHatch")
+addDebugAction("Buka Semua Map", 126, "UnlockAll")
+-- 0.0.32 teleport per map: uji semua map 1 sesi tanpa rejoin.
+for mapId = 1, 6 do
+	local col = (mapId - 1) % 3
+	local row = math.floor((mapId - 1) / 3)
+	addDebugAction("Map " .. mapId, 176 + row * 46,
+		"TeleportMap" .. mapId, -68 + col * 68, 62)
+end
+addDebugAction("Reset Data Saya", 272, "ResetData")
+local debugHint = Instance.new("TextLabel")
+debugHint.Position = UDim2.new(0, 8, 0, 318)
+debugHint.Size = UDim2.new(1, -16, 0, 32)
+debugHint.BackgroundTransparency = 1
+debugHint.Font = Enum.Font.GothamBold
+debugHint.TextSize = 11
+debugHint.TextWrapped = true
+debugHint.TextColor3 = Color3.fromRGB(200, 210, 255)
+debugHint.Text = "Buka Semua Map dulu, lalu ketuk Map 1-6."
+debugHint.ZIndex = 10
+debugHint.Parent = debugPanel
 
 debugButton.MouseButton1Click:Connect(function()
 	debugPanel.Visible = not debugPanel.Visible

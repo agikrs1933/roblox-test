@@ -1568,6 +1568,35 @@ RunService.Heartbeat:Connect(function(deltaTime)
 			-- tidak terlihat di HP pemilik.
 			for index, model in ipairs(models) do
 				if model.Parent then
+					-- 0.0.32 reset naga stuck: jauh >70 stud atau
+					-- nyaris diam 2,5 dtk padahal formasi jauh ->
+					-- snap balik ke formasi (tanpa rebuild model).
+					local pivotPos = model:GetPivot().Position
+					local distOwner = (pivotPos - root.Position).Magnitude
+					local lastCheck = model:GetAttribute("StuckCheckAt") or 0
+					if distOwner > 70 then
+						local off = FOLLOW_OFFSETS[index]
+							or Vector3.new(0, 2.5, 4 + index)
+						model:PivotTo(root.CFrame * CFrame.new(off)
+							* CFrame.Angles(0,
+								model:GetAttribute("MeshYaw") or 0, 0))
+						model:SetAttribute("StuckCheckAt", now)
+						model:SetAttribute("StuckPos", root.Position)
+						continue
+					elseif now - lastCheck > 2.5 then
+						local prev = model:GetAttribute("StuckPos")
+						if prev and distOwner > 16
+							and (pivotPos - prev).Magnitude < 0.6 then
+							local off = FOLLOW_OFFSETS[index]
+								or Vector3.new(0, 2.5, 4 + index)
+							model:PivotTo(root.CFrame
+								* CFrame.new(off)
+								* CFrame.Angles(0,
+									model:GetAttribute("MeshYaw") or 0, 0))
+						end
+						model:SetAttribute("StuckCheckAt", now)
+						model:SetAttribute("StuckPos", pivotPos)
+					end
 					-- 0.0.19 LOD naga >50 stud dari pemilik: snap
 					-- ke posisi ikut tanpa squash/flap/trigonometri.
 					if not attacking
@@ -2665,6 +2694,47 @@ local function teleportPlayer(player, destinationPart)
 	end
 end
 
+-- 0.0.32 gerbang mulus: cincin portal mengembang+memudar 0,55 dtk
+-- sebelum teleport; gateBusy cegah double-charge/double-teleport.
+local gateBusy = {}
+local function smoothGateTeleport(player, destination, mapName)
+	if gateBusy[player] then return end
+	gateBusy[player] = true
+	task.spawn(function()
+		local character = player.Character
+		local root = character
+			and character:FindFirstChild("HumanoidRootPart")
+		if root then
+			local ring = Instance.new("Part")
+			ring.Name = "GatePortalRing"
+			ring.Shape = Enum.PartType.Cylinder
+			ring.Anchored = true
+			ring.CanCollide = false
+			ring.CanQuery = false
+			ring.CanTouch = false
+			ring.Material = Enum.Material.Neon
+			ring.Color = Color3.fromRGB(150, 220, 255)
+			ring.Parent = Workspace
+			for step = 1, 6 do
+				if not root.Parent then break end
+				local scale = 2 + step * 1.6
+				ring.Size = Vector3.new(0.4, scale, scale)
+				ring.CFrame = CFrame.new(root.Position
+					+ Vector3.new(0, 0.4, 0))
+					* CFrame.Angles(0, 0, math.rad(90))
+				ring.Transparency = step / 8
+				task.wait(0.09)
+			end
+			ring:Destroy()
+		end
+		teleportPlayer(player, destination)
+		if mapName then
+			notify(player, mapName, Color3.fromRGB(150, 255, 200))
+		end
+		gateBusy[player] = nil
+	end)
+end
+
 local function useGate(player, mapId)
 	local data = playerData[player]
 	if not data then
@@ -2679,10 +2749,11 @@ local function useGate(player, mapId)
 			Color3.fromRGB(255, 150, 150))
 		return
 	end
+	if gateBusy[player] then return end
 	if mapUnlocked(data, mapId) then
-		teleportPlayer(player, destination)
-		notify(player, "Selamat datang di Map " .. mapId .. ": "
-			.. map.Name .. "!", Color3.fromRGB(150, 220, 255))
+		smoothGateTeleport(player, destination,
+			"Selamat datang di Map " .. mapId .. ": "
+				.. map.Name .. "!")
 		return
 	end
 	if not mapUnlocked(data, mapId - 1) then
@@ -2701,10 +2772,9 @@ local function useGate(player, mapId)
 	data.Unlocked[mapId] = true
 	data.World2Unlocked = data.Unlocked[2] == true
 	syncStats(player)
-	teleportPlayer(player, destination)
-	notify(player, map.Name .. " terbuka! Selamat datang!",
-		Color3.fromRGB(150, 255, 200))
 	saveData(player)
+	smoothGateTeleport(player, destination,
+		map.Name .. " terbuka! Selamat datang!")
 end
 
 -- Debounce PER AKSI: sebelumnya satu timestamp bersama membuat aksi
@@ -2759,6 +2829,10 @@ end)
 -- whitelist, debounce; pemain lain tidak bisa akses apa pun.
 local DEBUG_ACTIONS = {
 	AddGold = true, InstantHatch = true, ResetData = true,
+	UnlockAll = true, -- 0.0.32 buka semua map/gerbang (pemilik)
+	TeleportMap1 = true, TeleportMap2 = true,
+	TeleportMap3 = true, TeleportMap4 = true,
+	TeleportMap5 = true, TeleportMap6 = true,
 }
 ownerDebugRemote.OnServerEvent:Connect(function(player, action)
 	if player.UserId ~= OWNER_USER_ID then
@@ -2791,6 +2865,32 @@ ownerDebugRemote.OnServerEvent:Connect(function(player, action)
 		hatchEgg(player, map and map.Id or 1, false, true, true)
 		notify(player, "[Debug] Hatch instan selesai",
 			Color3.fromRGB(255, 230, 140))
+	elseif action == "UnlockAll" then
+		for mapId = 2, 6 do data.Unlocked[mapId] = true end
+		data.World2Unlocked = true
+		syncStats(player)
+		saveData(player)
+		notify(player, "[Debug] Semua map/gerbang terbuka!",
+			Color3.fromRGB(150, 255, 200))
+	elseif action:sub(1, 11) == "TeleportMap" then
+		local mapId = tonumber(action:sub(12)) or 1
+		if mapId > 1 and not mapUnlocked(data, mapId) then
+			notify(player, "[Debug] Map " .. mapId
+				.. " belum terbuka - ketuk Buka Semua Map dulu.",
+				Color3.fromRGB(255, 200, 120))
+			return
+		end
+		local dest = mapId == 1
+			and Workspace:FindFirstChild("SpawnLocation")
+			or Workspace:FindFirstChild("World" .. mapId .. "Spawn")
+		if dest then
+			smoothGateTeleport(player, dest,
+				"[Debug] Teleport Map " .. mapId)
+		else
+			notify(player, "[Debug] Spawn Map " .. mapId
+				.. " tidak ditemukan.",
+				Color3.fromRGB(255, 150, 150))
+		end
 	elseif action == "ResetData" then
 		if loadFailed[player] then
 			notify(player, "[Debug] Reset ditolak: sesi tidak "
@@ -4142,6 +4242,7 @@ Players.PlayerRemoving:Connect(function(player)
 	savingPlayers[player] = nil
 	lastActionAt[player] = nil
 	attackState[player] = nil
+	gateBusy[player] = nil -- 0.0.32 anti leak
 	loadFailed[player] = nil
 	rebirthArmedAt[player] = nil
 	saveScheduled[player] = nil
