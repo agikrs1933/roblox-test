@@ -835,8 +835,8 @@ local function buildDragonModel(dragon)
 			-- mengepak naik-turun jelas saat terbang; membesar per rank.
 			do
 				orn(side < 0 and "LeftWing" or "RightWing", Enum.PartType.Wedge,
-					Vector3.new(1.9, 1.3, 0.13) * (0.58 + rank * 0.05),
-					Vector3.new(1.25 * side, 0.30, -0.38), wing,
+					Vector3.new(4.6, 3.0, 0.16) * (0.82 + rank * 0.07), -- 0.0.30 sayap BESAR terbaca HP
+					Vector3.new(1.85 * side, 0.42, -0.38), wing,
 					rank >= 6 and Enum.Material.Neon or nil,
 					CFrame.Angles(0, math.rad(-16 * side),
 						math.rad(-32 * side)), rank >= 6 and 0.18 or 0)
@@ -1536,9 +1536,8 @@ RunService.Heartbeat:Connect(function(deltaTime)
 				and os.clock() < attack.Until
 			-- 0.0.19 animasi responsif tanpa kalkulasi idle berat:
 			-- pemain idle dianimasikan ~20Hz, menyerang tiap frame.
-			if not attacking and heartbeatFrame % 2 ~= 0 then
-				continue
-			end
+			-- 0.0.30: tanpa skip frame; skip+lerp membuat animasi
+			-- tidak terlihat di HP pemilik.
 			for index, model in ipairs(models) do
 				if model.Parent then
 					-- 0.0.19 LOD naga >50 stud dari pemilik: snap
@@ -1582,19 +1581,19 @@ RunService.Heartbeat:Connect(function(deltaTime)
 							if cycle < 0.45 then -- ancang + rahang buka
 								local t = cycle / 0.45
 								t = t * t * (3 - 2 * t) -- 0.0.29 easing ancang
-								radius = 4.6 + t * 0.7
+								radius = 5.6 + t * 1.2
 								height = 2.6 + t * 0.5
 								biteOpen = t
 							elseif cycle < 0.58 then -- snap gigitan
 								local t = (cycle - 0.45) / 0.13
 								t = 1 - (1 - t) ^ 3 -- 0.0.29 snap cepat lalu lembut
-								radius = 5.3 - t * 3.1
+								radius = 6.8 - t * 4.6
 								height = 3.1 - t * 1.5
 								strike = t
 								biteOpen = 1 - t
 							else -- melayang naik kembali
 								local t = (cycle - 0.58) / 0.42
-								radius = 2.2 + t * 2.4
+								radius = 2.2 + t * 3.4
 								height = 1.6 + t * 1.0
 							end
 						else -- semburan: hover stabil, denyut kepala
@@ -1614,7 +1613,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 							or Vector3.new(0, 2.5, 4 + index)
 						-- Badan naik-turun mengikuti kepakan 2,5Hz.
 						local ownBob = math.sin(now * 12.57 + index * 1.4)
-							* 0.40 -- 0.0.25 bob 2Hz amp 0,4 (Antigravity)
+							* 0.80 -- 0.0.30 bob besar sinkron kepakan -- 0.0.25 bob 2Hz amp 0,4 (Antigravity)
 						local targetPosition = (root.CFrame * CFrame.new(
 							offset.X, offset.Y + ownBob, offset.Z)).Position
 						target = CFrame.lookAt(targetPosition,
@@ -1627,14 +1626,14 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					local yawRate = root.AssemblyAngularVelocity.Y
 					local bank = math.clamp(-yawRate * 0.55, -0.45, 0.45)
 					local roll = bank
-						+ math.sin(now * 11.0 + index * 1.4 - 0.6) * 0.16
+						+ math.sin(now * 11.0 + index * 1.4 - 0.6) * 0.32 -- 0.0.30 roll besar
 						+ strike * 0.45 * (index % 2 == 0 and 1 or -1)
 					-- 0.0.25 pitch dibatasi +-15 derajat (0,26 rad)
 					-- agar tidak terbalik; strike maks 0,45.
 					local pitch = fainted and 0.85
 						or math.clamp(
 							math.sin(now * 11.0 + index * 1.4 - 0.9)
-								* 0.17 + strike * 0.32, -0.26, 0.45)
+								* 0.30 + strike * 0.40, -0.42, 0.55) -- 0.0.30 pitch besar
 					-- 0.0.20: yaw mesh + goyangan kepala hidup;
 					-- wajah ke arah gerak/target, bukan punggung.
 					local sway = math.sin(now * 2.2 + index * 2.0) * 0.14 -- 0.0.29 kepala menoleh, dot>=0,99
@@ -1652,7 +1651,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 						updateDragonHpBar(model)
 					end
 					local alpha = 1 - math.exp(-deltaTime
-						* (attacking and 14 or 7))
+						* (attacking and 20 or 16)) -- 0.0.30 lerp cepat, amplitudo utuh
 					model:PivotTo(model:GetPivot():Lerp(target, alpha))
 					-- Squash-stretch hidup: badan memampat-memanjang
 					-- mengikuti bob/dive, tidak kaku seperti patung.
@@ -1664,7 +1663,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 							bodyPart:SetAttribute("BaseSize", base)
 						end
 						local squash = 1 + math.sin(now * 11.0
-							+ index * 1.4) * 0.09 - strike * 0.12
+							+ index * 1.4) * 0.16 - strike * 0.16 -- 0.0.30 squash jelas
 						bodyPart.Size = Vector3.new(
 							base.X * (2 - squash) ^ 0.5,
 							base.Y * squash,
@@ -1674,7 +1673,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					-- Kepakan penuh 2,5Hz (serang lebih cepat),
 					-- amplitudo besar agar terbang terasa sungguhan.
 					local flap = math.sin(now * (attacking and 18.85 or 12.57)
-						+ index * 1.4) * 0.85
+						+ index * 1.4) * 1.30 -- 0.0.30 kepakan +-74 derajat
 					local pivot = model:GetPivot()
 					local wings = wingCache[model]
 					if not wings then
@@ -1689,7 +1688,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 						if wing then
 							local ds = model:GetAttribute("DragonScale") or 1
 							wing.CFrame = pivot
-								* CFrame.new(1.30 * side * ds, 0.32 * ds,
+								* CFrame.new(1.85 * side * ds, 0.42 * ds,
 									0.38 * ds)
 								* CFrame.Angles(0, math.rad(-14 * side),
 									math.rad(-24 * side) + flap * side)
@@ -1721,7 +1720,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 						local seg = tails[i]
 						if seg then
 							local wave = math.sin(now * 7.5 - i * 1.1
-								+ index * 1.4) * 0.38 * i
+								+ index * 1.4) * 0.65 * i -- 0.0.30 ekor gelombang besar
 							seg.CFrame = pivot * CFrame.new(
 								(0.35 + i * 0.22 + wave) * ds2,
 								(-0.35 + i * 0.30
@@ -3652,9 +3651,9 @@ task.spawn(function()
 		dir = dir.Magnitude > 0.01 and dir.Unit or Vector3.new(0, 0, -1)
 		task.spawn(function()
 			local frames = {
-				{ Offset = -dir * 0.7, Y = 0.25, Pitch = -0.30, Roll = 0 },
-				{ Offset = dir * 1.5, Y = 0.75, Pitch = 0.55, Roll = 0.25 },
-				{ Offset = dir * 1.1, Y = 0.35, Pitch = 0.20, Roll = -0.30 },
+				{ Offset = -dir * 1.2, Y = 0.45, Pitch = -0.50, Roll = 0 }, -- 0.0.30 lunge besar
+				{ Offset = dir * 2.6, Y = 1.30, Pitch = 0.85, Roll = 0.40 },
+				{ Offset = dir * 1.8, Y = 0.60, Pitch = 0.35, Roll = -0.50 },
 				{ Offset = dir * 0.4, Y = 0.10, Pitch = 0.05, Roll = 0.15 },
 				{ Offset = Vector3.zero, Y = 0, Pitch = 0, Roll = 0 },
 			}
@@ -3686,7 +3685,7 @@ task.spawn(function()
 	end
 
 	while true do
-		local dt = task.wait(0.1)
+		local dt = task.wait(0.05) -- 0.0.30 20Hz agar goyangan terbaca
 		-- Hanya map yang ada pemainnya di area farming yang di-update.
 		local activeMaps = {}
 		for _, player in ipairs(Players:GetPlayers()) do
@@ -3762,7 +3761,7 @@ task.spawn(function()
 						local wob = os.clock() * (targetRoot and 9 or 5)
 							+ home.X + home.Z
 						local hop = math.abs(math.sin(wob))
-							* (targetRoot and 0.4 or 0.14)
+							* (targetRoot and 0.80 or 0.34) -- 0.0.30 hop besar
 						local hurtAge = os.clock()
 							- (minion:GetAttribute("HurtAt") or -9)
 						local recoil = hurtAge < 0.35
@@ -3772,12 +3771,12 @@ task.spawn(function()
 								+ recoil * 0.35, 0))
 							* CFrame.Angles(0, facing, 0)
 						syncBreakableModel(minion, facing,
-							math.sin(wob * 2) * 0.08 - recoil * 0.45,
-							math.sin(wob) * 0.20 + recoil * 0.3)
+							math.sin(wob * 2) * 0.18 - recoil * 0.65,
+							math.sin(wob) * 0.42 + recoil * 0.45) -- 0.0.30 waddle besar
 					else
 						-- 0.0.29 idle bernapas + goyang pelan.
-						local breath = math.sin(os.clock() * 2.4
-							+ home.X) * 0.06
+						local breath = math.sin(os.clock() * 3.2
+							+ home.X) * 0.20 -- 0.0.30 idle jelas
 						local hurtAge = os.clock()
 							- (minion:GetAttribute("HurtAt") or -9)
 						local recoil = hurtAge < 0.35
@@ -3787,7 +3786,7 @@ task.spawn(function()
 							* CFrame.Angles(0, facing, 0)
 						syncBreakableModel(minion, facing,
 							breath * 0.8 - recoil * 0.45,
-							math.sin(os.clock() * 1.8 + home.Z) * 0.07
+							math.sin(os.clock() * 2.6 + home.Z) * 0.20
 								+ recoil * 0.3)
 					end
 				end

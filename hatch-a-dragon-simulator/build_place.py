@@ -1407,22 +1407,31 @@ def clean026(ws):
                 ws.add(part(f"C26Canopy{mid}_{si}_{j}",(2.3,0.55,11),(x-4.6+j*2.3,8.8,z),col,"SmoothPlastic",can_collide=False,rot=(0,0,7 if j<2 else -7 if j>2 else 0)))
             ws.add(part(f"C26CanopyTop{mid}_{si}",(1.6,1.6,1.6),(x,9.8,z),(255,220,90),"Neon","Ball",can_collide=False))
 
-def concept029(ws):
-    """0.0.29 map terkonsep ala Pet Simulator: tiap map satu identitas
-    jelas - sepasang pilar tema mengapit jalur masuk farming + strip
-    warna tema di plaza. Tanpa ornamen acak."""
-    maps=[(1,0,(238,105,170)),(2,-200,(92,175,235)),(3,-400,(238,105,55)),
-          (4,-600,(65,185,225)),(5,-800,(245,190,75)),(6,-1000,(165,125,245))]
-    for mid,cz,accent in maps:
+def concept030(ws):
+    """0.0.30 ornamen terkonsep realistis per map: kluster tema 3D
+    beridentitas jelas (bunga raksasa, kristal es, kubah magma, koral
+    tabung, awan berbintang, planet bercincin) sepasang simetris di
+    plaza + sepasang kecil mengapit masuk farming, di atas alas cakram
+    warna tema. Tanpa pilar/bola generik tidak jelas."""
+    maps=[(1,0,"flower",(255,130,190),(120,225,150)),
+          (2,-200,"icicle",(170,230,255),(255,255,255)),
+          (3,-400,"magma",(255,120,55),(255,205,80)),
+          (4,-600,"coral",(255,140,175),(110,220,255)),
+          (5,-800,"cloud",(255,215,110),(255,255,255)),
+          (6,-1000,"planet",(190,140,255),(255,215,120))]
+    for mid,cz,kind,accent,accent2 in maps:
         for side in (-1,1):
-            ws.add(part(f"K29Pillar{mid}_{side}",(2.2,9,2.2),(10*side,4.5,cz-24),
-                        (255,255,255),"SmoothPlastic","Cylinder",can_collide=False))
-            ws.add(part(f"K29PillarTop{mid}_{side}",(3,3,3),(10*side,10,cz-24),
-                        accent,"Neon","Ball",can_collide=False))
-            ws.add(part(f"K29Strip{mid}_{side}",(16,0.3,2),(30*side,0.35,cz+52),
-                        accent,"SmoothPlastic",can_collide=False))
-        ws.add(part(f"K29Arch{mid}",(22,1.2,1.2),(0,9.2,cz-24),accent,
-                    "SmoothPlastic",can_collide=False))
+            x,z=34*side,cz+36
+            ws.add(part(f"K30Base{mid}_{side}",(15,0.5,15),(x,0.28,z),
+                        accent,"SmoothPlastic","Cylinder",can_collide=False))
+            ws.add(part(f"K30BaseRing{mid}_{side}",(16.5,0.35,16.5),
+                        (x,0.18,z),(255,255,255),"SmoothPlastic","Cylinder",
+                        can_collide=False))
+            _theme_cluster(ws,f"K30{mid}_{side}",x,z,kind,accent,accent2)
+            x2,z2=15*side,cz-24
+            ws.add(part(f"K30GateBase{mid}_{side}",(10,0.5,10),(x2,0.28,z2),
+                        accent,"SmoothPlastic","Cylinder",can_collide=False))
+            _theme_cluster(ws,f"K30G{mid}_{side}",x2,z2,kind,accent,accent2)
 
 
 def build_workspace():
@@ -1441,7 +1450,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.29"))
+                "Hatch A Dragon Simulator\nVersi 0.0.30"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),
@@ -1688,7 +1697,7 @@ def build_workspace():
     design(ws)
     patch2_visuals(ws)
     clean026(ws)  # 0.0.26: patch9 blob dihapus
-    concept029(ws)  # 0.0.29: identitas tema ringkas simetris
+    concept030(ws)  # 0.0.30: ornamen tema realistis terkonsep
     place_mesh_props(ws)
     return ws
 
@@ -1762,7 +1771,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.29")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.30")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),
