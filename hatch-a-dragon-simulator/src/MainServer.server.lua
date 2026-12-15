@@ -633,8 +633,21 @@ local function attachEmbeddedMinionVisuals()
 				crest.CanQuery = false
 				crest.CanTouch = false
 				crest.Parent = object
+				-- 0.0.31 bayangan bulat minion (tanpa shadow map berat).
+				local mshadow = Instance.new("Part")
+				mshadow.Name = "MinionShadow"
+				mshadow.Shape = Enum.PartType.Cylinder
+				mshadow.Size = Vector3.new(0.12, elite and 4.6 or 3.4, elite and 4.6 or 3.4)
+				mshadow.Color = Color3.fromRGB(35, 40, 65)
+				mshadow.Transparency = 0.55
+				mshadow.Anchored = true
+				mshadow.CanCollide = false
+				mshadow.CanQuery = false
+				mshadow.CanTouch = false
+				mshadow.Parent = object
 				breakableModels[object] = {
 					Crest = crest,
+					Shadow = mshadow,
 					Model = visual,
 					Height = elite and 4 or 2.75,
 					BaseHeight = elite and 4 or 2.75,
@@ -680,6 +693,9 @@ local function syncBreakableModel(object, spinAngle, pitch, roll)
 		if ring then
 			ring.CFrame = CFrame.new(object.Position.X, 0.35,
 				object.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
+		end
+		if entry.Shadow then
+			entry.Shadow.CFrame = CFrame.new(object.Position.X, 0.32, object.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
 		end
 		if entry.Crest then
 			entry.Crest.CFrame = CFrame.new(object.Position.X,
@@ -1483,6 +1499,18 @@ local function rebuildFollowers(player)
 	for _, dragon in ipairs(equippedDragons(data)) do
 		local model = buildDragonModel(dragon)
 		setupDragonHp(model, dragon, data)
+		-- 0.0.31 jejak kilau ringan semua naga (rate rendah, HP aman).
+		local sparkleBody = model:FindFirstChildWhichIsA("BasePart", true)
+		if sparkleBody then
+			local sparkle = Instance.new("ParticleEmitter")
+			sparkle.Name = "DragonSparkleTrail"
+			sparkle.Rate = 2
+			sparkle.Lifetime = NumberRange.new(0.3, 0.55)
+			sparkle.Speed = NumberRange.new(0.2, 0.7)
+			sparkle.Size = NumberSequence.new(0.32)
+			sparkle.LightEmission = 0.8
+			sparkle.Parent = sparkleBody
+		end
 		if data.Trail then
 			local bodyPart = model:FindFirstChildWhichIsA("BasePart", true)
 			if bodyPart then

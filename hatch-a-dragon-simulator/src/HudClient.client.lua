@@ -74,7 +74,7 @@ missionLabel.TextWrapped = true
 reveal.ZIndex = 20
 local versionLabel = topBar:FindFirstChild("VersionLabel")
 if versionLabel then
-	versionLabel.Text = "v0.0.30"
+	versionLabel.Text = "v0.0.31"
 end
 
 -- 0.0.19 indikator session lock: hijau = data terkunci aman di
@@ -114,6 +114,25 @@ refreshLock()
 -- 0.0.20: label teks tombol kanan sebagai TextLabel terpisah di
 -- bawah tombol (ikon emoji di atasnya tampil sebagai gumpalan dan
 -- teks di dalam tombol terpotong di HP pemilik).
+-- 0.0.31 poles tombol kanan manual (Toko/Skill): gradien + membal.
+local function polishSideButton(button)
+	local color = button.BackgroundColor3
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, color),
+		ColorSequenceKeypoint.new(1, Color3.new(math.max(0, color.R - 0.28), math.max(0, color.G - 0.28), math.max(0, color.B - 0.28))),
+	})
+	gradient.Rotation = 90
+	gradient.Parent = button
+	local baseSize, basePos = button.Size, button.Position
+	button.MouseButton1Down:Connect(function()
+		TweenService:Create(button, TweenInfo.new(0.09, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.new(0, 54, 0, 54), Position = UDim2.new(1, -66, 0.5, basePos.Y.Offset + 4) }):Play()
+	end)
+	button.MouseButton1Up:Connect(function()
+		TweenService:Create(button, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = baseSize, Position = basePos }):Play()
+	end)
+end
+
 local function addButtonCaption(button, text)
 	local caption = Instance.new("TextLabel")
 	caption.Name = "Caption"
@@ -274,7 +293,9 @@ shopCorner.Parent = shopButton
 local shopStroke = Instance.new("UIStroke")
 shopStroke.Color = Color3.fromRGB(255, 255, 255)
 shopStroke.Thickness = 3
+shopStroke.Thickness = 4
 shopStroke.Parent = shopButton
+polishSideButton(shopButton)
 
 local shopPanel = Instance.new("Frame")
 shopPanel.Name = "ShopPanel"
@@ -375,7 +396,9 @@ skillCorner.Parent = skillButton
 local skillStroke = Instance.new("UIStroke")
 skillStroke.Color = Color3.fromRGB(255, 255, 255)
 skillStroke.Thickness = 3
+skillStroke.Thickness = 4
 skillStroke.Parent = skillButton
+polishSideButton(skillButton)
 
 local skillPanel = Instance.new("Frame")
 skillPanel.Name = "SkillPanel"
@@ -497,8 +520,23 @@ local function sideButton(name, text, color, yOffset)
 	corner.Parent = button
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = Color3.fromRGB(255, 255, 255)
-	stroke.Thickness = 3
+	stroke.Thickness = 4
 	stroke.Parent = button
+	-- 0.0.31 gradien tebal + efek membal saat disentuh.
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, color),
+		ColorSequenceKeypoint.new(1, Color3.new(math.max(0, color.R - 0.28), math.max(0, color.G - 0.28), math.max(0, color.B - 0.28))),
+	})
+	gradient.Rotation = 90
+	gradient.Parent = button
+	local baseSize, basePos = button.Size, button.Position
+	button.MouseButton1Down:Connect(function()
+		TweenService:Create(button, TweenInfo.new(0.09, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.new(0, 54, 0, 54), Position = UDim2.new(1, -66, 0.5, basePos.Y.Offset + 4) }):Play()
+	end)
+	button.MouseButton1Up:Connect(function()
+		TweenService:Create(button, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = baseSize, Position = basePos }):Play()
+	end)
 	return button
 end
 

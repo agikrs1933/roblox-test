@@ -487,6 +487,42 @@ def egg_stand(ws, prefix, x, z, egg_color, spot_color, sign_text,
                          z + 0.62 * math.sin(ang)),
                         (255, 225, 110), "Neon", "Wedge",
                         can_collide=False))
+    # 0.0.31 stand etalase: cincin emas/neon melingkar, sorot cahaya
+    # ke atas, papan persen drop terbaca (rarity terlindungi pemilik).
+    ring_color = (255, 215, 80) if is_gold else (255, 140, 210)
+    for i in range(6):
+        ang = i / 6 * 6.28318
+        ws.add(part(f"{prefix}GoldRing{i}", (1.15, 0.55, 1.15),
+                    (x + 4.35 * math.cos(ang), 1.05,
+                     z + 4.35 * math.sin(ang)), ring_color, "Neon",
+                    "Ball", can_collide=False))
+    ws.add(part(prefix + "Beam", (2.6, 13, 2.6), (x, 10.5, z),
+                ring_color, "Neon", "Cylinder", can_collide=False,
+                transparency=0.78))
+    drop_label = Item("TextLabel", "DropText", [
+        p_udim2("Size", 1, 0, 1, 0),
+        p_float("BackgroundTransparency", 1),
+        p_string("Text", "Basic 60%\nSecret 0,00135%"),
+        p_color("TextColor3", (255, 255, 255)),
+        p_token("Font", FONT_FREDOKA),
+        p_bool("TextScaled", True),
+        p_float("TextStrokeTransparency", 0.45),
+    ])
+    drop_panel = Item("Frame", "Panel", [
+        p_udim2("Size", 1, 0, 1, 0),
+        p_color("BackgroundColor3", (70, 45, 140)),
+        p_float("BackgroundTransparency", 0.12),
+        p_int("BorderSizePixel", 0),
+    ], [ui_corner(18), ui_stroke((255, 215, 80), 3), drop_label])
+    drop_gui = Item("BillboardGui", "DropGui", [
+        p_udim2("Size", 3.6, 0, 1.05, 0),
+        p_vector3("StudsOffset", 0, 0, 0),
+        p_bool("AlwaysOnTop", False),
+        p_float("MaxDistance", 70),
+    ], [drop_panel])
+    ws.add(part(prefix + "DropBoard", (7, 2.2, 0.5), (x, 8.6, z + 4.9),
+                (70, 45, 140), "SmoothPlastic", transparency=1,
+                can_collide=False, children=[drop_gui]))
     ws.children.extend(sign(prefix + "Sign", (x, 2.6, z + 6.2), sign_text,
                             board=(90, 90, 110) if locked else (236, 64, 170)))
 
@@ -1434,6 +1470,107 @@ def concept030(ws):
             _theme_cluster(ws,f"K30G{mid}_{side}",x2,z2,kind,accent,accent2)
 
 
+def grand031(ws):
+    """0.0.31 UPDATE BESAR ala Pet Simulator: plaza radial + patung
+    naga pusat tiap map, medan bertingkat tepi, gerbang portal
+    raksasa berpanel gembok, prop kartun tebal terkonsep tema.
+    Bentuk besar sedikit, ringan HP; tidak menutupi jalur/layar."""
+    maps = [
+        (1, 0, (255, 130, 190), (255, 240, 214), (120, 225, 150), "Dragon Meadow"),
+        (2, -200, (110, 205, 255), (235, 248, 255), (170, 230, 255), "Frost Dragon Peaks"),
+        (3, -400, (255, 120, 55), (255, 224, 196), (255, 205, 80), "Crimson Inferno"),
+        (4, -600, (80, 205, 240), (225, 250, 255), (255, 150, 180), "Abyssal Tides"),
+        (5, -800, (255, 210, 90), (255, 248, 230), (255, 200, 230), "Skyward Horizons"),
+        (6, -1000, (190, 140, 255), (150, 125, 225), (255, 215, 120), "Stellar Nexus"),
+    ]
+    for mid, cz, accent, cream, accent2, name in maps:
+        cx, pz = 0, cz + 38
+        # Plaza radial: cincin konsentris + jari-jari warna tema.
+        for i, (r, col) in enumerate([(30, cream), (23, accent),
+                                      (16, (255, 255, 255)), (9, accent2)]):
+            ws.add(part(f"G31Plaza{mid}_{i}", (r * 2, 0.3 + i * 0.06, r * 2),
+                        (cx, 0.30 + i * 0.05, pz), col, "SmoothPlastic",
+                        "Cylinder", can_collide=False))
+        for i in range(6):
+            ang = i / 6 * 6.28318
+            ws.add(part(f"G31Spoke{mid}_{i}", (2.2, 0.42, 26),
+                        (cx + 17 * math.sin(ang), 0.42,
+                         pz + 17 * math.cos(ang)),
+                        accent if i % 2 == 0 else (255, 255, 255),
+                        "SmoothPlastic", can_collide=False,
+                        rot=(0, math.degrees(ang), 0)))
+        # Patung naga pusat di podium bertingkat (mesh naga map ini).
+        ws.add(part(f"G31StatueBase{mid}", (13, 1.6, 13), (cx, 0.8, pz),
+                    accent, "SmoothPlastic", "Cylinder"))
+        ws.add(part(f"G31StatueTrim{mid}", (14.5, 0.7, 14.5),
+                    (cx, 0.35, pz), (255, 215, 80), "Neon", "Cylinder",
+                    can_collide=False))
+        ws.add(mesh_part(f"G31Statue{mid}", f"dragon{mid}", cx, pz, 9.5,
+                         rot_y=180, base_y=1.6))
+        ws.children.extend(sign(f"G31PlazaSign{mid}", (cx, 3.2, pz + 13),
+                                f"Map {mid}\n{name}", board=accent))
+        # Medan bertingkat rapi di kedua tepi plaza.
+        for side in (-1, 1):
+            for i in range(3):
+                ws.add(part(f"G31Terrace{mid}_{side}_{i}",
+                            (16 - i * 3, 1.1 + i * 0.9, 44 - i * 7),
+                            (side * (66 - i * 2), 0.55 + i * 0.45, cz + 20),
+                            cream if i % 2 == 0 else accent2,
+                            "SmoothPlastic", can_collide=False))
+            # Koin kartun tebal penanda plaza (dekor, bukan farming).
+            ws.add(part(f"G31Coin{mid}_{side}", (5.2, 0.9, 5.2),
+                        (side * 52, 4.6, cz + 46), (255, 205, 60),
+                        "Metal", "Cylinder", can_collide=False,
+                        rot=(90, 0, 0)))
+            ws.add(part(f"G31CoinPost{mid}_{side}", (1.1, 3.6, 1.1),
+                        (side * 52, 1.8, cz + 46), accent,
+                        "SmoothPlastic", "Cylinder", can_collide=False))
+    # Gerbang portal raksasa antar map + panel gembok mencolok.
+    gates = [(1, -80, "30.000"), (2, -266, "120.000"),
+             (3, -466, "480.000"), (4, -666, "1.920.000"),
+             (5, -866, "7.680.000")]
+    gate_accents = {1: (110, 205, 255), 2: (255, 120, 55),
+                    3: (80, 205, 240), 4: (255, 210, 90),
+                    5: (190, 140, 255)}
+    for mid, gz, price in gates:
+        accent = gate_accents[mid]
+        for side in (-1, 1):
+            ws.add(part(f"G31GateTower{mid}_{side}", (7, 24, 7),
+                        (15 * side, 12, gz), (255, 250, 245),
+                        "SmoothPlastic", "Cylinder"))
+            ws.add(part(f"G31GateRoof{mid}_{side}", (9.5, 6, 9.5),
+                        (15 * side, 27, gz), accent, "SmoothPlastic",
+                        "Cylinder"))
+            ws.add(part(f"G31GateOrb{mid}_{side}", (3.2, 3.2, 3.2),
+                        (15 * side, 31.5, gz), (255, 220, 90), "Neon",
+                        "Ball", can_collide=False))
+            ws.add(part(f"G31GateTrim{mid}_{side}", (7.8, 1.4, 7.8),
+                        (15 * side, 18, gz), accent, "Neon", "Cylinder",
+                        can_collide=False))
+        for i in range(5):
+            t = i / 4
+            ang = math.pi * t
+            ws.add(part(f"G31GateArch{mid}_{i}", (5.2, 4.2, 4.4),
+                        (math.cos(ang) * 15, 24 + math.sin(ang) * 6.5, gz),
+                        accent if i % 2 == 0 else (255, 255, 255),
+                        "SmoothPlastic", can_collide=False,
+                        rot=(0, 0, math.degrees(ang) - 90)))
+        # Tirai portal berkilau + panel gembok/harga.
+        ws.add(part(f"G31Portal{mid}", (23, 21, 0.7), (0, 10.5, gz),
+                    accent, "Neon", can_collide=False, transparency=0.55))
+        ws.add(part(f"G31PortalCore{mid}", (15, 15, 0.6), (0, 9, gz - 0.5),
+                    (255, 255, 255), "Neon", can_collide=False,
+                    transparency=0.68))
+        ws.add(part(f"G31Lock{mid}", (5.6, 6.4, 1.2), (0, 13.5, gz + 1.2),
+                    (255, 205, 60), "Metal", can_collide=False))
+        ws.add(part(f"G31LockHole{mid}", (1.5, 2.2, 0.7),
+                    (0, 13.2, gz + 2.0), (90, 60, 20), "SmoothPlastic",
+                    "Ball", can_collide=False))
+        ws.children.extend(sign(f"G31GateSign{mid}", (0, 4.2, gz + 7),
+                                f"Map {mid + 1}\n{price} Gold",
+                                board=accent))
+
+
 def build_workspace():
     ws = Item("Workspace", "Workspace", [
         p_bool("StreamingEnabled", True),
@@ -1450,7 +1587,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.30"))
+                "Hatch A Dragon Simulator\nVersi 0.0.31"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),
@@ -1698,6 +1835,7 @@ def build_workspace():
     patch2_visuals(ws)
     clean026(ws)  # 0.0.26: patch9 blob dihapus
     concept030(ws)  # 0.0.30: ornamen tema realistis terkonsep
+    grand031(ws)  # 0.0.31: update besar plaza/patung/gerbang portal
     place_mesh_props(ws)
     return ws
 
@@ -1771,7 +1909,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.30")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.31")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),
@@ -1823,7 +1961,7 @@ def build_place():
     lighting = Item("Lighting", "Lighting", [
         p_color("Ambient", (120, 130, 155)),
         p_color("OutdoorAmbient", (140, 150, 175)),
-        p_float("Brightness", 1.05),
+        p_float("Brightness", 1.18),
         p_float("ClockTime", 14.2),
         p_float("GeographicLatitude", 0),
         p_float("EnvironmentDiffuseScale", 0.6),
@@ -1832,7 +1970,7 @@ def build_place():
         p_float("ShadowSoftness", 0.35),
     ], [
         Item("Atmosphere", "Atmosphere", [
-            p_float("Density", 0.16),
+            p_float("Density", 0.11),
             p_float("Offset", 0.25),
             p_color("Color", (205, 225, 255)),
             p_color("Decay", (140, 175, 230)),
@@ -1840,14 +1978,14 @@ def build_place():
             p_float("Haze", 0.4),
         ]),
         Item("BloomEffect", "Bloom", [
-            p_float("Intensity", 0.08),
+            p_float("Intensity", 0.22),
             p_float("Size", 24),
-            p_float("Threshold", 0.92),
+            p_float("Threshold", 0.82),
         ]),
         Item("ColorCorrectionEffect", "ColorCorrection", [
             p_float("Brightness", 0.03),
-            p_float("Contrast", 0.04),
-            p_float("Saturation", 0.12),
+            p_float("Contrast", 0.07),
+            p_float("Saturation", 0.24),
         ]),
         Item("SunRaysEffect", "SunRays", [
             p_float("Intensity", 0.07),
