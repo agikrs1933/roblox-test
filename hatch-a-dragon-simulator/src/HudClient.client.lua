@@ -74,7 +74,7 @@ missionLabel.TextWrapped = true
 reveal.ZIndex = 20
 local versionLabel = topBar:FindFirstChild("VersionLabel")
 if versionLabel then
-	versionLabel.Text = "v0.0.26"
+	versionLabel.Text = "v0.0.27"
 end
 
 -- 0.0.19 indikator session lock: hijau = data terkunci aman di
@@ -781,3 +781,150 @@ local function fitToScreen()
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitToScreen)
 fitToScreen()
+
+-- ===== 0.0.27: log error klien, tujuan 60 detik, menu debug =====
+local LogService = game:GetService("LogService")
+local clientErrorRemote = ReplicatedStorage:WaitForChild("ClientErrorLog")
+local lastErrorSentAt = 0
+LogService.MessageOut:Connect(function(message, messageType)
+	if messageType ~= Enum.MessageType.MessageError then
+		return
+	end
+	local now = os.clock()
+	if now - lastErrorSentAt < 5 then
+		return
+	end
+	lastErrorSentAt = now
+	clientErrorRemote:FireServer(tostring(message):sub(1, 300))
+end)
+
+-- Tujuan 60 detik pertama: petunjuk langkah kecil di bawah tengah,
+-- hilang setelah telur pertama menetas (naga > 1).
+local guideLabel = Instance.new("TextLabel")
+guideLabel.Name = "FirstMinuteGuide"
+guideLabel.AnchorPoint = Vector2.new(0.5, 1)
+guideLabel.Position = UDim2.new(0.5, 0, 1, -14)
+guideLabel.Size = UDim2.new(0, 330, 0, 34)
+guideLabel.BackgroundColor3 = Color3.fromRGB(30, 34, 64)
+guideLabel.BackgroundTransparency = 0.22
+guideLabel.Font = Enum.Font.FredokaOne
+guideLabel.TextSize = 14
+guideLabel.TextWrapped = true
+guideLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+guideLabel.ZIndex = 8
+guideLabel.Parent = gui
+local guideCorner = Instance.new("UICorner")
+guideCorner.CornerRadius = UDim.new(0, 12)
+guideCorner.Parent = guideLabel
+local function refreshGuide()
+	local count = player:GetAttribute("DragonCount") or 1
+	local cost = Config.HatchCostForMap(Config.GetMap(1))
+	if count > 1 then
+		guideLabel.Visible = false
+	elseif gold.Value < cost then
+		guideLabel.Visible = true
+		guideLabel.Text = "1) Masuk AREA FARMING  2) Lawan minion ("
+			.. formatNumber(gold.Value) .. "/" .. formatNumber(cost)
+			.. " Gold)  3) Tetaskan telur pink"
+	else
+		guideLabel.Visible = true
+		guideLabel.Text = "Gold cukup! Ketuk menu Telur atau stand "
+			.. "pink untuk menetaskan telur pertamamu"
+	end
+end
+gold.Changed:Connect(refreshGuide)
+player:GetAttributeChangedSignal("DragonCount"):Connect(refreshGuide)
+refreshGuide()
+
+-- Menu debug KHUSUS pemilik: tombol kecil kiri bawah, hanya tampil
+-- bila server menandai IsOwner; server memvalidasi ulang tiap aksi.
+local ownerDebugRemote = ReplicatedStorage:WaitForChild("OwnerDebug")
+local debugButton = Instance.new("TextButton")
+debugButton.Name = "OwnerDebugButton"
+debugButton.AnchorPoint = Vector2.new(0, 1)
+debugButton.Position = UDim2.new(0, 10, 1, -56)
+debugButton.Size = UDim2.new(0, 76, 0, 38)
+debugButton.BackgroundColor3 = Color3.fromRGB(90, 60, 160)
+debugButton.Font = Enum.Font.FredokaOne
+debugButton.TextSize = 14
+debugButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+debugButton.Text = "Debug"
+debugButton.ZIndex = 9
+debugButton.Visible = false
+debugButton.Parent = gui
+local debugCorner = Instance.new("UICorner")
+debugCorner.CornerRadius = UDim.new(0, 12)
+debugCorner.Parent = debugButton
+
+local debugPanel = Instance.new("Frame")
+debugPanel.Name = "OwnerDebugPanel"
+debugPanel.AnchorPoint = Vector2.new(0, 1)
+debugPanel.Position = UDim2.new(0, 10, 1, -102)
+debugPanel.Size = UDim2.new(0, 190, 0, 172)
+debugPanel.BackgroundColor3 = Color3.fromRGB(30, 34, 64)
+debugPanel.BackgroundTransparency = 0.08
+debugPanel.ZIndex = 9
+debugPanel.Visible = false
+debugPanel.Parent = gui
+local debugPanelCorner = Instance.new("UICorner")
+debugPanelCorner.CornerRadius = UDim.new(0, 14)
+debugPanelCorner.Parent = debugPanel
+
+local debugTitle = Instance.new("TextLabel")
+debugTitle.Size = UDim2.new(1, 0, 0, 28)
+debugTitle.BackgroundTransparency = 1
+debugTitle.Font = Enum.Font.FredokaOne
+debugTitle.TextSize = 14
+debugTitle.TextColor3 = Color3.fromRGB(255, 230, 140)
+debugTitle.Text = "Debug Pemilik"
+debugTitle.ZIndex = 10
+debugTitle.Parent = debugPanel
+
+local resetArmed = false
+local function addDebugAction(text, y, action)
+	local button = Instance.new("TextButton")
+	button.AnchorPoint = Vector2.new(0.5, 0)
+	button.Position = UDim2.new(0.5, 0, 0, y)
+	button.Size = UDim2.new(1, -20, 0, 40)
+	button.BackgroundColor3 = Color3.fromRGB(70, 90, 200)
+	button.Font = Enum.Font.FredokaOne
+	button.TextSize = 14
+	button.TextColor3 = Color3.fromRGB(255, 255, 255)
+	button.Text = text
+	button.ZIndex = 10
+	button.Parent = debugPanel
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = button
+	guardClick(button, 1, function()
+		if action == "ResetData" and not resetArmed then
+			resetArmed = true
+			button.Text = "Yakin? Ketuk lagi"
+			task.delay(4, function()
+				resetArmed = false
+				button.Text = text
+			end)
+			return
+		end
+		resetArmed = false
+		button.Text = text
+		ownerDebugRemote:FireServer(action)
+	end)
+end
+addDebugAction("+50.000 Gold", 34, "AddGold")
+addDebugAction("Hatch Instan", 80, "InstantHatch")
+addDebugAction("Reset Data Saya", 126, "ResetData")
+
+debugButton.MouseButton1Click:Connect(function()
+	debugPanel.Visible = not debugPanel.Visible
+end)
+local function refreshDebugVisibility()
+	local isOwner = player:GetAttribute("IsOwner") == true
+	debugButton.Visible = isOwner
+	if not isOwner then
+		debugPanel.Visible = false
+	end
+end
+player:GetAttributeChangedSignal("IsOwner")
+	:Connect(refreshDebugVisibility)
+refreshDebugVisibility()

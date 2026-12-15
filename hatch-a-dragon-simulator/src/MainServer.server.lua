@@ -10,6 +10,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local HttpService = game:GetService("HttpService")
+local LogService = game:GetService("LogService")
 
 local Config = require(ReplicatedStorage:WaitForChild("GameConfig"))
 
@@ -33,6 +34,30 @@ local rebirthRemote = getOrCreateRemote("RequestRebirth")
 local notifyRemote = getOrCreateRemote("Notify")
 local shopRemote = getOrCreateRemote("GemShop")
 local skillRemote = getOrCreateRemote("SkillTree")
+-- 0.0.27 menu debug khusus pemilik + log error klien.
+local ownerDebugRemote = getOrCreateRemote("OwnerDebug")
+local clientErrorRemote = getOrCreateRemote("ClientErrorLog")
+local OWNER_USER_ID = 2843132228 -- Raic1998, pemilik proyek
+
+-- 0.0.27 log error otomatis server: ring buffer 50 entri terakhir,
+-- tercetak rapi di output server agar kendala playtest tercatat.
+local errorLog = {}
+local function logError(source, message)
+	local text = tostring(message):sub(1, 300)
+	table.insert(errorLog, {
+		At = os.time(), Source = source, Message = text,
+	})
+	if #errorLog > 50 then
+		table.remove(errorLog, 1)
+	end
+	warn("[HatchErrorLog][" .. source .. "] " .. text)
+end
+LogService.MessageOut:Connect(function(message, messageType)
+	if messageType == Enum.MessageType.MessageError
+		and not tostring(message):find("HatchErrorLog", 1, true) then
+		logError("server", message)
+	end
+end)
 
 -- DataStore boleh gagal (mis. API access mati saat playtest privat).
 -- Semua akses dibungkus pcall; bila gagal, game memakai data sesi saja.
@@ -105,7 +130,20 @@ local function playSoundAt(position, soundName, volume)
 end
 
 -- Ledakan partikel singkat hemat performa.
+-- 0.0.27 batas global: maks 20 burst/detik di seluruh server agar
+-- farming ramai tidak membanjiri HP/kuota.
+local burstWindowStart = 0
+local burstWindowCount = 0
 local function particleBurst(position, color, count, speed)
+	local now = os.clock()
+	if now - burstWindowStart >= 1 then
+		burstWindowStart = now
+		burstWindowCount = 0
+	end
+	burstWindowCount += 1
+	if burstWindowCount > 20 then
+		return
+	end
 	local holder = Instance.new("Part")
 	holder.Name = "ParticleBurst"
 	holder.Size = Vector3.new(0.6, 0.6, 0.6)
@@ -2226,7 +2264,7 @@ local function mapUnlocked(data, mapId)
 	return data.Unlocked ~= nil and data.Unlocked[mapId] == true
 end
 
-local function hatchEgg(player, mapId, isGold, quiet)
+local function hatchEgg(player, mapId, isGold, quiet, freeDebug)
 	local data = playerData[player]
 	if not data then
 		return
@@ -2247,7 +2285,9 @@ local function hatchEgg(player, mapId, isGold, quiet)
 			Color3.fromRGB(255, 150, 150))
 		return
 	end
-	local hatchCost = Config.HatchCostForMap(map) * (isGold and 5 or 1)
+	-- freeDebug hanya dari menu debug pemilik (server-validated).
+	local hatchCost = freeDebug and 0
+		or Config.HatchCostForMap(map) * (isGold and 5 or 1)
 	if data.Gold < hatchCost then
 		notify(player, "Gold kurang! Telur di " .. map.Name .. " seharga " ..
 			hatchCost .. " Gold. Lawan minion di AREA FARMING dulu.",
@@ -2638,8 +2678,11 @@ local function debounced(player, seconds, actionKey)
 	return false
 end
 
+-- 0.0.27 validasi RemoteEvent diperketat: tipe, integer, rentang,
+-- whitelist aksi; semua keputusan tetap di server.
 hatchRemote.OnServerEvent:Connect(function(player, mapId)
-	if type(mapId) ~= "number" then
+	if type(mapId) ~= "number" or mapId ~= mapId
+		or mapId ~= math.floor(mapId) or mapId < 1 or mapId > 6 then
 		return
 	end
 	if not debounced(player, 0.5, "hatch") then
@@ -2653,13 +2696,76 @@ rebirthRemote.OnServerEvent:Connect(function(player)
 	end
 end)
 
+local VALID_SKILLS = {}
+for _, skill in ipairs(Config.SkillTree) do
+	VALID_SKILLS[skill.Id] = true
+end
 skillRemote.OnServerEvent:Connect(function(player, skillId)
-	if type(skillId) ~= "string" or #skillId > 32 then
+	if type(skillId) ~= "string" or not VALID_SKILLS[skillId] then
 		return
 	end
 	if not debounced(player, 0.4, "skill") then
 		upgradeSkill(player, skillId)
 	end
+end)
+
+-- 0.0.27 menu debug KHUSUS pemilik: userId dicek di server, aksi
+-- whitelist, debounce; pemain lain tidak bisa akses apa pun.
+local DEBUG_ACTIONS = {
+	AddGold = true, InstantHatch = true, ResetData = true,
+}
+ownerDebugRemote.OnServerEvent:Connect(function(player, action)
+	if player.UserId ~= OWNER_USER_ID then
+		logError("debug-ditolak",
+			player.Name .. " (" .. player.UserId .. ")")
+		return
+	end
+	if type(action) ~= "string" or not DEBUG_ACTIONS[action] then
+		return
+	end
+	if debounced(player, 1, "ownerDebug") then
+		return
+	end
+	local data = playerData[player]
+	if not data then
+		return
+	end
+	if action == "AddGold" then
+		data.Gold = math.min(MAX_CURRENCY, data.Gold + 50000)
+		syncStats(player)
+		requestSave(player)
+		notify(player, "[Debug] +50.000 Gold",
+			Color3.fromRGB(255, 230, 140))
+	elseif action == "InstantHatch" then
+		local map = currentMap(player)
+		hatchEgg(player, map and map.Id or 1, false, true, true)
+		notify(player, "[Debug] Hatch instan selesai",
+			Color3.fromRGB(255, 230, 140))
+	elseif action == "ResetData" then
+		if loadFailed[player] then
+			notify(player, "[Debug] Reset ditolak: sesi tidak "
+				.. "disimpan (data lama dilindungi).",
+				Color3.fromRGB(255, 150, 150))
+			return
+		end
+		playerData[player] = starterData()
+		syncStats(player)
+		rebuildFollowers(player)
+		saveData(player)
+		notify(player, "[Debug] Data direset ke awal",
+			Color3.fromRGB(255, 230, 140))
+	end
+end)
+
+-- 0.0.27 log error klien: rate-limit 5 dtk/pemain, truncate 300.
+clientErrorRemote.OnServerEvent:Connect(function(player, message)
+	if type(message) ~= "string" or #message == 0 then
+		return
+	end
+	if debounced(player, 5, "clientError") then
+		return
+	end
+	logError("client:" .. player.Name, message:sub(1, 300))
 end)
 
 -- ===== 0.0.4-0.0.7: rarity minion + area farming =====
@@ -3429,8 +3535,12 @@ local function handleShop(player, action)
 		saveData(player)
 	end
 end
+local VALID_SHOP_ACTIONS = {
+	BuyPotion = true, UsePotion = true, BuySlot = true,
+	BuyAutoHatch = true, BuyTrail = true,
+}
 shopRemote.OnServerEvent:Connect(function(player, action)
-	if type(action) ~= "string" or #action > 32 then
+	if type(action) ~= "string" or not VALID_SHOP_ACTIONS[action] then
 		return
 	end
 	if not debounced(player, 0.4, "shop") then
@@ -3859,6 +3969,9 @@ for _, padName in ipairs({ "RebirthPad", "World2RebirthPad",
 end
 
 local function onPlayerAdded(player)
+	-- 0.0.27: menu debug hanya tampil untuk pemilik (server tetap
+	-- memvalidasi userId pada setiap aksi debug).
+	player:SetAttribute("IsOwner", player.UserId == OWNER_USER_ID)
 	local leaderstats = Instance.new("Folder")
 	leaderstats.Name = "leaderstats"
 	for _, statName in ipairs({ "Gold", "Gems", "Rebirths" }) do

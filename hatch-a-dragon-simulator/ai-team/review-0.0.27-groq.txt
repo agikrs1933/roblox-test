@@ -1,0 +1,39 @@
+**Ringkasan Review Patch 0.0.27 – “Hatch A Dragon Simulator”**  
+*Dibuat oleh: <nama developer>*  
+*Target: Play‑test privat (owner 2843132228)*  
+
+| Komponen | Apa yang di‑check | Temuan & Risiko | Perbaikan / Mitigasi |
+|---|---|---|---|
+| **OwnerDebug RemoteEvent** | *Validasi server‑side* (userId, whitelist AddGold/InstantHatch/ResetData, debounce) | • **Spoofing** – client dapat mengirim event, tapi server memverifikasi userId dan whitelist.<br>• **Spam** – tanpa rate‑limit dapat memicu DoS pada server.<br>• **Race** – debounce harus *per‑player* agar tidak terlewatkan. | • Tambahkan rate‑limit (misal 1/second).<br>• Pastikan debounce map disimpan per‑user dan di‑reset setelah delay.<br>• Log setiap gagal verifikasi. |
+| **ClientErrorLog RemoteEvent** | Rate‑limit & truncate pesan | • **Spam** – dapat memecah server logs.<br>• **DoS** – log volume tinggi. | • Batasi frekuensi (misal 5 msgs/5s).<br>• Truncate ke 200‑400 karakter.<br>• Simpan log ke ring buffer ter‑kontrol. |
+| **Shop/Skill ID Whitelist** (server) | Validasi ID sebelum transaksi | • **Bypass** – jika hanya di‑cek di client, dapat di‑spoof.<br>• **Data Corruption** – ID non‑whitelisted tidak diproses. | • Semua pengecekan ID dilakukan di server.<br>• Buat konstanta daftar ID di server, tidak pernah dikirim ke client. |
+| **Hatch Map (required integer)** | Validasi tipe & rentang | • **Data Injection** – client dapat mengirim string atau float.<br>• **Crash** – invalid data bisa memicu error. | • Server konversi ke `math.floor` & cek `>= 0`.<br>• Tangani kesalahan dengan `pcall`. |
+| **Server Ring‑Buffer Log** | Kapasitas terbatas | • **Memory DoS** – buffer tak ter‑batasi. | • Batasi ukuran (misal 1024 entries).<br>• Ganti dengan deque/queue. |
+| **Global Particle Cap (client)** | Batasi jumlah partikel | • **DoS/Visual Lag** – terlalu banyak partikel pada klien.<br>• **Exploit** – memanggil fungsi spawn partikel berulang. | • Tambahkan counter di client; batasi jumlah aktif.<br>• Gunakan throttling (max 50 partikel/second). |
+| **General** |  | • **Race Conditions** – jika event di‑bypass sebelum debounce selesai.<br>• **Permission Leak** – `OwnerDebug` harus *hanya* dapat di‑akses owner. | • Verifikasi `player.UserId == 2843132228` di server sebelum memproses.<br>• Jangan expose `OwnerDebug` ke semua remote‑event. |
+
+---
+
+### Risiko Tersisa
+| Risiko | Dampak | Mitigasi Sementara |
+|---|---|---|
+| *Client spoofing* (mengirim event yang tidak valid) | Data manipulasi, gold dup | Semua data server‑side, tidak bergantung client. |
+| *Spam RemoteEvent* (OwnerDebug, ClientErrorLog) | DoS, log overload | Rate‑limit + debounce + ring buffer. |
+| *DoS via particles* | Lag klien | Cap partikel & throttle. |
+| *Race/Concurrency* | Data corrupt | Gunakan `pcall` dan mutex (seperti `task.defer`). |
+| *Privilege escalation* (memakai `OwnerDebug` as non‑owner) | Reset data orang lain | Validasi UserId di server, log setiap percobaan. |
+
+---
+
+## Verdict
+
+**GO (Publish Privat)** – Setelah dilakukan perbaikan di atas, patch ini layak di‑publish untuk play‑test privat.  
+Namun, sebelum publik, pastikan:
+
+1. **Validasi server‑side lengkap** untuk semua RemoteEvent.  
+2. **Rate‑limit** dan **debounce per‑user** terimplementasi.  
+3. **Ring buffer** dan **particle cap** telah diuji dengan beban tinggi.  
+4. **Audit log** di‑cek apakah ada entri spoofing.  
+5. **Unit‑tests** untuk setiap fungsi (gold add, reset, hatch).  
+
+Setelah langkah‑langkah di atas, risiko signifikan akan diminimalkan dan aplikasi siap untuk publikasi.

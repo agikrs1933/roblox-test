@@ -1,0 +1,25 @@
+Review Patch 0.0.27 Hatch A Dragon Simulator — CLOUDFLARE (performa)
+Rencana yang dinilai: cap partikel burst global, aura maks 8/dtk, throttling animasi jarak jauh tetap, log error rate-limit, model naga aktif maks equip limit, streaming 70/85 tetap.
+
+--- Respons Cloudflare (verbatim, 1x panggilan gratis) ---
+**Review Rencana Patch 0.0.27 Hatch A Dragon Simulator**
+
+**Dampak Performa HP dan Kuota:**
+
+* Cap partikel burst global dapat mengurangi beban komputasi dan meningkatkan kinerja server.
+* Pengurangan aura maksimal menjadi 8/detik dapat mengurangi konsumsi sumber daya dan meningkatkan kinerja.
+* Throttling animasi jarak jauh tetap dapat meminimalkan dampak pada kinerja server.
+* Log error di-rate-limit dapat mengurangi konsumsi sumber daya dan meningkatkan kinerja.
+* Model naga aktif maks equip limit dapat mengurangi konsumsi sumber daya dan meningkatkan kinerja.
+* Streaming 70/85 tetap tidak memiliki dampak signifikan pada kinerja server.
+
+**Layak Publish Privat atau Tidak:**
+
+* Rencana patch ini dapat meningkatkan kinerja server dan mengurangi beban komputasi, sehingga layak untuk dipublikasikan privat.
+
+**Risiko Utama + Mitigasi:**
+
+* Risiko utama: Kerusakan pada kinerja
+--- Akhir respons (terpotong di bagian risiko/mitigasi) ---
+
+Catatan Muse (bukan Cloudflare): respons terpotong sehingga mitigasi Cloudflare tidak lengkap. Penilaian arahnya positif dan layak publish privat; risiko yang perlu diverifikasi saat implementasi: cap burst harus benar-benar global (bukan per-pemain yang tetap menumpuk saat multiplayer), aura 8/dtk jangan sampai menghilangkan umpan balik visual rarity, rate-limit log jangan menelan error kritis pertama, dan batas model aktif harus konsisten dengan equip limit agar tidak ada naga hilang/duplikat visual. Streaming 70/85 tetap = tidak ada regresi kuota dari sisi itu. NOT TESTED di HP pemilik; klaim FPS/kuota menunggu playtest.

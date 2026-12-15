@@ -1,0 +1,73 @@
+# economy: Review Patch 0.0.27 Hatch A Dragon Simulator sebagai reviewer desain/ekonomi OpenRouter. Rencana patch: (1) menu debug KHUSUS pemilik: tambah Gold, hatch instan, reset data; (2) stabilisasi playtest; (3) checklist uji. Ekonomi normal TIDAK berubah. Aturan terkunci pemilik yang tidak boleh diubah: rarity/drop rate hatch tetap, God Tier terkunci total (hanya nanti via topup/event, tidak pernah dari hatch normal/debug), tidak ada drop 100%, Gems chance-based maks 60%, Rebirth tanpa bonus Gold runaway (skill tree capped). Game masih privat, playtest HP pemilik + 1 teman. Nilai secara konkret dan ringkas dalam Bahasa Indonesia: A) Verdict layak publish privat: YA / YA BERSYARAT / TIDAK + alasan. B) Risiko ekonomi dari menu debug (kontaminasi data save pemilik, Gold/hatch instan mengacaukan balancing & progresi, reset tidak sengaja) dan mitigasi wajib. C) Risiko exploit debug (RemoteEvent dipanggil exploiter, validasi server UserId pemilik, jangan percaya client, rate limit, hatch instan harus memakai roll rarity server yang sama dan tetap tidak bisa God Tier, wajib dimatikan/dihapus sebelum rilis publik). D) Checklist uji playtest yang terukur untuk patch ini (debug hanya pemilik, akun non-pemilik ditolak, ekonomi normal tidak berubah, reset aman, performa HP). Jangan mengklaim sudah diuji di Roblox. Jangan usulkan mengubah rarity/drop/God Tier.
+
+**Patch 0.0.27 – Hatch A Dragon Simulator (OpenRouter Design/Economy Reviewer)**  
+
+---
+
+### A) Verdict layak publish privat  
+**TIDAK** (atau “BERSAYARAT” dengan syarat besar)  
+
+*Alasan:*  
+- Melanggar **aturan terkunci pemilik** – God Tier tidak boleh muncul dari *hatch normal/debug*; patch mencoba menambahkan “Gold”, *instant hatch*, dan *reset data* hanya untuk pemilik.  
+- Menambahkan **Gold otomatis** dan *instant hatch* mengacaukan keseimbangan progresi dan ekonomi, meskipun laporan menyatakan “ekonomi normal TIDAK berubah”.  
+- Risiko **kontaminasi data save** (reset data) dan **kehilangan progres** pemilik.  
+- Potensi **exploit debug** melalui `RemoteEvent` yang tidak terkontrol, validasi UserId hanya di sisi client, dan penggunaan roll‑rarity yang sama namun tetap tidak boleh menjadi God Tier.  
+
+---
+
+### B) Risiko ekonomi dari menu debug (KHUSUS pemilik)  
+
+| Risiko | Deskripsi | Mitigasi wajib |
+|--------|-----------|-----------------|
+| **Kontaminasi data save** | Reset data akan menghapus semua item, achievement, dan progres pemilik. | • Sertakan backup sebelum menjalankan menu debug.<br>• Akses debug hanya melalui opsi “Debug” yang harus diaktifkan secara manual (tidak langsung di menu utama).<br>• Jelaskan kepada pemilik bahwa reset adalah *temporary* dan harus di‑cancel jika tidak diinginkan. |
+| **Penambahan Gold otomatis** | Gold muncul tanpa intervensi pengguna, mengubah aliran uang. | • Hindari memberikan Gold secara otomatis; gunakan konfigurasi manual atau trigger event.<br>• Monitore arus gold selama 24 jam untuk memastikan tidak menggeser harga item. |
+| **Instant Hatch** | Hatch baru muncul secara instan, memberi keunggulan awal. | • Gunakan *roll rarity server* yang sama dengan hatch normal agar tetap **tidak menjadi God Tier**.<br>• Batasi durasi aktivasi (misal 5 menit) sebelum menutup menu debug. |
+
+---
+
+### C) Risiko exploit debug  
+
+1. **RemoteEvent dipanggil oleh eksploiter** – patch mungkin menambahkan `RemoteEvent` untuk debugging; jika tidak dikontrol, dapat digunakan untuk manipulasi state.  
+2. **Validasi Server UserId** – server harus memeriksa identitas pemilik, bukan hanya request client‑side.  
+3. **Jangan percaya client** – perintah `RemoteEvent` harus dibekukan atau diblokir sebelum rilis publik.  
+4. **Rate‑limit** – limit jumlah panggilan `RemoteEvent` per user (misal 10 per menit).  
+5. **Hatch instan** – harus menggunakan *same rarity roll* server dan tetap **tidak dapat God Tier**.  
+6. **Penyamanan sebelum rilis** – pastikan fitur debug **dihapus** dari build final (mode “debug off”) sebelum publikasi.  
+
+---
+
+### D) Checklist uji playtest (terukur)  
+
+- **Debug hanya untuk pemilik** – akun non‑pemilik tidak dapat mengakses menu debug atau ditolak secara eksplisit.  
+- **Ekonomi normal tidak berubah** – simulasi tanpa Gold dan tanpa *instant hatch*: harga item, drop rate, chance *Gems* (maks 60%), dan aliran gold tetap sama seperti versi sebelumnya.  
+- **Reset data aman** – setelah reset, pemilik dapat memulihkan progres dengan backup; tidak ada data permanen yang hilang.  
+- **Performa HP** – HP pemilik + 1 teman tetap normal; tidak ada spike, lag, atau bug pada panel HP.  
+- **Tidak ada drop 100%** – drop rate sesuai tabel resmi.  
+- **Chance *Gems* ≤ 60%** – verifikasi statistik drop/gem.  
+- **Rebirth tanpa bonus Gold runaway** – skill tree terbatas, tidak ada automatic gold bonus pada reborn.  
+- **Game tetap privat** – tidak ada mode multiplayer atau cross‑account sharing.  
+- **Metrik kuantitatif (7‑hari uji)**:  
+  - Rata‑rata HP per sesi.  
+  - Item per jam.  
+  - Arus gold per minggu.  
+  - Keberadaan *RemoteEvent* dan respons server (latency < 200 ms).  
+
+*Catatan:* Uji dilakukan pada versi simulasi internal (lokal/privat); tidak ada klaim pengujian di Roblox.
+
+---
+
+## Kesimpulan  
+
+Patch 0.0.27 **tidak layak direlease secara privat** karena:  
+
+1. Pelanggaran aturan terkunci (God Tier, drop rate, chance *Gems*, dll.).  
+2. Risiko besar kontaminasi data save dan potensi *exploit* via `RemoteEvent`.  
+3. Ketidakpastian dampak ekonomi akibat penambahan Gold dan *instant hatch*.  
+
+Saran:  
+- Perbaiki menu debug agar hanya tersedia melalui opsi manual dan terbatas waktu.  
+- Hilangkan/reset data otomatis; pastikan tidak memberikan Gold secara otomatis.  
+- Eliminasi atau pengamatiksionalisasi `RemoteEvent`, validasi UserId server, dan implementasi rate‑limit.  
+- Uji ulang secara menyeluruh sebelum meluncurkan ke publik.  
+
+Hampirnya semua kriteria checklist **tidak terpenuhi**, sehingga **tidak direkomendasikan** untuk publish privat pada kondisi saat ini.
