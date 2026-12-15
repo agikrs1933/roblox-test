@@ -125,7 +125,7 @@ local function particleBurst(position, color, count, speed)
 	particles.Size = NumberSequence.new(0.4)
 	particles.LightEmission = 0.7
 	particles.Parent = holder
-	particles:Emit(count)
+	particles:Emit(math.min(count, 12)) -- 0.0.25 cap partikel (Antigravity)
 	task.delay(1.2, function()
 		holder:Destroy()
 	end)
@@ -616,12 +616,15 @@ local function syncBreakableModel(object, spinAngle, pitch, roll)
 	if model:IsA("BasePart") then
 		local y = object.Position.Y
 			+ (entry.Height / 2 - object.Size.Y / 2)
-		-- 0.0.20: wajah mesh minion menghadap +Z lokal (bukti
-		-- screenshot pemilik), jadi visual diputar 180 derajat agar
-		-- wajah menghadap arah gerak/target, bukan membelakangi.
+		-- 0.0.24 DEFINITIF: GLB wajah +Z (mata z=+1,518, ekor
+		-- z=-1,668 terukur dari file), tetapi konversi upload
+		-- Open Cloud membalik Z: wajah lokal Roblox -Z. Yaw pi
+		-- lama = flip ganda (pemilik: membelakangi). facing=
+		-- atan2(-look.X,-look.Z) memetakan -Z ke target, jadi
+		-- tanpa pi dot(wajah, target)=+1. Pitch/roll dinegasikan.
 		model.CFrame = CFrame.new(object.Position.X, y, object.Position.Z)
-			* CFrame.Angles(pitch or 0, (spinAngle or 0) + math.pi,
-				roll or 0)
+			* CFrame.Angles(-(pitch or 0), spinAngle or 0,
+				-(roll or 0))
 		local ring = object:FindFirstChild("RarityRing")
 		if ring then
 			ring.CFrame = CFrame.new(object.Position.X, 0.35,
@@ -675,8 +678,8 @@ local function buildDragonModel(dragon)
 			model.PrimaryPart = body
 		end
 		pcall(function() model:ScaleTo(scale) end)
-		-- Wajah mesh menghadap +Z lokal; Heartbeat menambah yaw 180.
-		model:SetAttribute("MeshYaw", math.pi)
+		-- 0.0.24: wajah lokal Roblox -Z, lookAt murni, MeshYaw 0.
+		model:SetAttribute("MeshYaw", 0)
 		model:SetAttribute("MapId", mapId)
 		model:SetAttribute("RarityRank", rank)
 		model:SetAttribute("DragonScale", scale)
@@ -704,7 +707,8 @@ local function buildDragonModel(dragon)
 				glow.Parent = body
 			end
 		end
-		-- Overlay dalam koordinat model (kepala di +Z, punggung +Y).
+		-- Overlay 0.0.24: wajah/kepala -Z lokal, ekor +Z; orn()
+	-- mencerminkan z dari desain lama agar ornamen di wajah.
 		-- Ukuran overlay ikut scale naga; faktor garang f naik rank.
 		local f = 0.55 + rank * 0.22 -- Basic 0,77 ... Secret 2,09
 		local function orn(name, shape, size, pos, color, material, rot, transp)
@@ -719,7 +723,13 @@ local function buildDragonModel(dragon)
 			piece.CanQuery = false
 			piece.CanTouch = false
 			piece.Transparency = transp or 0
-			piece.CFrame = CFrame.new(pos * scale) * (rot or CFrame.new())
+			local mpos = Vector3.new(pos.X, pos.Y, -pos.Z) * scale
+			local mrot = CFrame.new()
+			if rot then
+				local rx, ry, rz = rot:ToEulerAnglesXYZ()
+				mrot = CFrame.Angles(-rx, -ry, rz)
+			end
+			piece.CFrame = CFrame.new(mpos) * mrot
 			piece.Parent = model
 			return piece
 		end
@@ -843,7 +853,7 @@ local function buildDragonModel(dragon)
 				Vector3.new(0.5, 0.5, 0.3) * (0.7 + rank * 0.12),
 				Vector3.new(0, 0.78, 1.18), wing, Enum.Material.Neon)
 			local sparkles = Instance.new("ParticleEmitter")
-			sparkles.Rate = 2 + rank
+			sparkles.Rate = math.min(8, 2 + rank) -- 0.0.25 aura maks 8/dtk
 			sparkles.Lifetime = NumberRange.new(0.5, 1)
 			sparkles.Speed = NumberRange.new(0.6, 1.4)
 			sparkles.Color = ColorSequence.new(accent)
@@ -1476,6 +1486,13 @@ RunService.Heartbeat:Connect(function(deltaTime)
 								model:GetAttribute("MeshYaw") or 0, 0))
 						continue
 					end
+					-- 0.0.25 throttling (Antigravity): >45 stud
+					-- update tiap 4 frame (~15Hz), hemat HP/kuota.
+					if not attacking and heartbeatFrame % 4 ~= 0
+						and (model:GetPivot().Position
+							- root.Position).Magnitude > 45 then
+						continue
+					end
 					local target
 					-- 0.0.17 animasi serangan jelas: tiap naga meluncur
 					-- masuk (dive) bergantian mengikuti siklus hit 0,55 dtk,
@@ -1499,8 +1516,8 @@ RunService.Heartbeat:Connect(function(deltaTime)
 						local offset = FOLLOW_OFFSETS[index]
 							or Vector3.new(0, 2.5, 4 + index)
 						-- Badan naik-turun mengikuti kepakan 2,5Hz.
-						local ownBob = math.sin(now * 15.7 + index * 1.4)
-							* 0.34
+						local ownBob = math.sin(now * 12.57 + index * 1.4)
+							* 0.40 -- 0.0.25 bob 2Hz amp 0,4 (Antigravity)
 						local targetPosition = (root.CFrame * CFrame.new(
 							offset.X, offset.Y + ownBob, offset.Z)).Position
 						target = CFrame.lookAt(targetPosition,
@@ -1515,16 +1532,19 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					local roll = bank
 						+ math.sin(now * 15.7 + index * 1.4) * 0.10
 						+ strike * 0.45 * (index % 2 == 0 and 1 or -1)
+					-- 0.0.25 pitch dibatasi +-15 derajat (0,26 rad)
+					-- agar tidak terbalik; strike maks 0,45.
 					local pitch = fainted and 0.85
-						or math.sin(now * 15.7 + index * 1.4 - 0.7) * 0.13
-							+ strike * 0.55
+						or math.clamp(
+							math.sin(now * 12.57 + index * 1.4 - 0.7)
+								* 0.13 + strike * 0.32, -0.26, 0.45)
 					-- 0.0.20: yaw mesh + goyangan kepala hidup;
 					-- wajah ke arah gerak/target, bukan punggung.
-					local sway = math.sin(now * 2.6 + index * 2.0) * 0.14
+					local sway = math.sin(now * 2.6 + index * 2.0) * 0.08 -- 0.0.25 dot wajah-target >=0,99
 					target = target
 						* CFrame.Angles(0,
-							(model:GetAttribute("MeshYaw") or 0) + sway, 0)
-						* CFrame.Angles(pitch, 0, roll)
+							(model:GetAttribute("MeshYaw") or 0) - sway, 0)
+						* CFrame.Angles(-pitch, 0, -roll)
 					-- Regen HP pelan di luar pertarungan.
 					local hp = model:GetAttribute("HP") or 0
 					local maxHp = model:GetAttribute("MaxHP") or hp
@@ -1556,7 +1576,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					-- Kepakan sayap: putar sayap mengelilingi badan.
 					-- Kepakan penuh 2,5Hz (serang lebih cepat),
 					-- amplitudo besar agar terbang terasa sungguhan.
-					local flap = math.sin(now * (attacking and 22 or 15.7)
+					local flap = math.sin(now * (attacking and 18.85 or 12.57)
 						+ index * 1.4) * 0.85
 					local pivot = model:GetPivot()
 					local wings = wingCache[model]
@@ -1573,8 +1593,8 @@ RunService.Heartbeat:Connect(function(deltaTime)
 							local ds = model:GetAttribute("DragonScale") or 1
 							wing.CFrame = pivot
 								* CFrame.new(1.30 * side * ds, 0.32 * ds,
-									-0.38 * ds)
-								* CFrame.Angles(0, math.rad(14 * side),
+									0.38 * ds)
+								* CFrame.Angles(0, math.rad(-14 * side),
 									math.rad(-24 * side) + flap * side)
 						end
 					end
@@ -1601,7 +1621,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 								(-0.35 + i * 0.30
 									+ math.sin(now * 15.7 + index * 1.4
 										- i * 0.5) * 0.12) * ds2,
-								(-1.05 - i * 0.28) * ds2)
+								(1.05 + i * 0.28) * ds2)
 						end
 					end
 				end
@@ -2292,8 +2312,8 @@ local function hatchEgg(player, mapId, isGold, quiet)
 				end
 				task.wait(0.075)
 			end
-			particleBurst(eggPos, rarity.Color, 28, 13)
-			particleBurst(eggPos, Color3.fromRGB(255, 240, 190), 12, 9)
+			particleBurst(eggPos, rarity.Color, 12, 13)
+			particleBurst(eggPos, Color3.fromRGB(255, 240, 190), 8, 9)
 			playSoundAt(eggPos, "hatch", 0.8)
 			egg:Destroy()
 			for _, decor in ipairs(eggDecor) do
@@ -2862,7 +2882,7 @@ local function setupBreakable(object)
 		local rank = dragonModel:GetAttribute("RarityRank") or 1
 		local color = ELEMENT_COLORS[mapId]
 		local pivot = dragonModel:GetPivot()
-		local mouth = pivot.Position + pivot.LookVector * -2.6
+		local mouth = pivot.Position + pivot.LookVector * 2.6
 			+ Vector3.new(0, 0.55, 0)
 		local target = object.Position
 			+ Vector3.new(0, object.Size.Y / 2, 0)
@@ -2870,7 +2890,7 @@ local function setupBreakable(object)
 		if dist < 1 or dist > 40 then
 			return
 		end
-		particleBurst(target, color, 6 + rank * 2, 9)
+		particleBurst(target, color, math.min(10, 6 + rank), 9)
 		task.spawn(function()
 			local cones = {}
 			for layer = 1, 3 do

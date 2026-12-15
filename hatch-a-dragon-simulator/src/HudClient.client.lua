@@ -38,6 +38,15 @@ local function formatNumber(value)
 		number = 0
 	end
 	local sign = number < 0 and "-" or ""
+	-- 0.0.25 angka ringkas K/M/B agar bar atas tidak penuh.
+	local absNumber = math.abs(number)
+	if absNumber >= 1e9 then
+		return sign .. string.format("%.2fB", absNumber / 1e9)
+	elseif absNumber >= 1e6 then
+		return sign .. string.format("%.2fM", absNumber / 1e6)
+	elseif absNumber >= 1e5 then
+		return sign .. string.format("%.1fK", absNumber / 1e3)
+	end
 	local text = string.format("%.0f", math.abs(math.floor(number)))
 	local formatted = text:reverse():gsub("(%d%d%d)", "%1."):reverse()
 	return sign .. (formatted:gsub("^%.", ""))
@@ -65,7 +74,7 @@ missionLabel.TextWrapped = true
 reveal.ZIndex = 20
 local versionLabel = topBar:FindFirstChild("VersionLabel")
 if versionLabel then
-	versionLabel.Text = "v0.0.23"
+	versionLabel.Text = "v0.0.25"
 end
 
 -- 0.0.19 indikator session lock: hijau = data terkunci aman di
@@ -78,7 +87,7 @@ lockLabel.Size = UDim2.new(0, 150, 0, 18)
 lockLabel.BackgroundTransparency = 0.35
 lockLabel.BackgroundColor3 = Color3.fromRGB(38, 42, 74)
 lockLabel.Font = Enum.Font.FredokaOne
-lockLabel.TextSize = 11
+lockLabel.TextSize = 12
 lockLabel.Text = "🔒 Data aman"
 lockLabel.TextColor3 = Color3.fromRGB(140, 255, 170)
 lockLabel.ZIndex = 6
@@ -114,7 +123,7 @@ local function addButtonCaption(button, text)
 	caption.BackgroundColor3 = Color3.fromRGB(30, 34, 64)
 	caption.BackgroundTransparency = 0.18
 	caption.Font = Enum.Font.FredokaOne
-	caption.TextSize = 13
+	caption.TextSize = 14 -- 0.0.25 min 14px (Antigravity)
 	caption.TextColor3 = Color3.fromRGB(255, 255, 255)
 	caption.TextStrokeTransparency = 0.25
 	caption.Text = text

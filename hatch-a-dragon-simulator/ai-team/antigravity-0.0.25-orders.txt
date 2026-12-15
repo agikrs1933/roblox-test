@@ -1,0 +1,32 @@
+**PERINTAH KERJA PATCH 0.0.25 — HATCH A DRAGON SIMULATOR (PRIVAT, Rp0)**
+**Aturan Terlindungi (Wajib Utuh):** Rarity & drop rate tetap, God Tier terkunci, bonus tetap berbatas, Gems maks **60%**, Starfall **suspended**, akses tetap **Privat**.
+
+**1. Arah Hadap Naga (Tutup Akar Masalah 0.0.24 v50)**
+- Hilangkan koreksi ganda: pakai **1 sumber offset yaw** saja (uji rig hasil upload yang membalik sumbu Z: tetapkan `0°` atau `180°`, jangan membalik di rig sekaligus di skrip).
+- Wajib verifikasi di client nyata (bukan di atas kertas): cek `dot(vektorWajah, arahTarget) >= 0.90` saat diam, mengikuti pemain, dan berbelok.
+- Haluskan rotasi dengan interpolasi `0.20` (skala `dt` 60Hz) dan batasi miring terbang (pitch) `±15°` agar naga tidak berputar terbalik.
+
+**2. Visual (Naga Chibi Terbang, Rarity Garang, Telur, Map)**
+- Naga chibi terbang: proporsi kepala `40–45%` tinggi badan, melayang `amp 0.4 stud` (`2 Hz`), kepak sayap `6–8 Hz` (tidak menempel tanah).
+- Progresi rarity makin garang: Common bulat imut → tier tinggi tambah `2–4` tanduk/duri, pendar mata, dan aura maks `8 partikel/detik` per naga.
+- Telur: posisi tegak `0°` (goyang tetas maks `±8°`), `6–10` bintik kontras sesuai warna map/rarity, menempel rapi di dudukan.
+- Ciri map: tiap map punya minimal `3` landmark ikonik, `1` palet langit/kabut khas, dan pencahayaan berbeda agar langsung dikenali.
+
+**3. Performa (Prioritas HP Lambat)**
+- Aktifkan streaming aset radius `128–192 stud`, pangkas jarak render efek/naga pemain lain pada `90 stud`.
+- Batas beban layar: total partikel aktif maks `150`, gabung mesh/part statis jika memungkinkan, matikan bayangan berat di kualitas grafis rendah (`level <= 3`).
+- Pisahkan loop logika berat (bonus/status) ke interval `0.1–0.25 detik`; naga di luar `45 stud` turunkan update animasi ke `12–15 Hz`.
+- Target HP lambat: stabil `>= 30 FPS`, memori client `< 600 MB`, tanpa lonjakan frame `> 50 ms` saat menetas.
+
+**4. UI (Ramah Layar HP Kecil)**
+- Ukuran tombol utama minimal `48x48 px`, jarak aman tepi layar `12–16 px`, font minimal efektif `14 px` dengan format angka ringkas (`K/M/B`).
+- Panel tas/menu/tetas maks `70%` area layar agar joystick tidak tertutup; padatkan HUD sudut menjadi maks `4` blok utama.
+- Tampilkan indikator batas bonus dan batas Gems `60%` secara jelas tanpa opsi transaksi berbayar (`Rp0`).
+
+**5. Kriteria Lulus & Publish Privat 0.0.25**
+- **Uji HP Lambat Wajib Jalan (tutup hutang 0.0.24 v50):** main `10 menit` non-stop di HP kelas bawah, `>= 30 FPS`, `0` crash, `0` naga membelakangi (`dot >= 0.90`).
+- **Cek Visual & UI:** telur tegak berbintik benar, naga chibi terbang sesuai tier garang, ciri tiap map jelas, UI rapi di layar `<= 720p`.
+- **Audit Terlindungi:** tabel rarity/drop identik 0.0.24, God Tier terkunci, cap bonus & Gems `60%` aktif, Starfall tetap nonaktif.
+- **Rilis:** Publish **Privat** versi `0.0.25`, catat nomor build, lalu uji masuk server privat langsung dari HP.
+
+Silakan konfirmasi jika rencana angka dan kriteria 0.0.25 ini disetujui untuk mulai dieksekusi.
