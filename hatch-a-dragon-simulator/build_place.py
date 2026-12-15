@@ -362,16 +362,15 @@ def props039(ws):
     transparan native. Telur mesh dipasang di egg_stand."""
     czs = {1: 0, 2: -200, 3: -400, 4: -600, 5: -800, 6: -1000}
     # spot plaza depan (z cz+18..cz+64) & tepi samping luar pagar
-    spots = [(-70, 30), (70, 30), (-70, 58), (70, 58),
-             (-38, 62), (38, 62)]
+    spots = [(-70, 48), (66, 56), (-64, -56), (72, -44)]  # 0.0.42 asimetris tepi
     for mid, cz in czs.items():
         keys = sorted(k for k in PROP39_BOUNDS
                       if k.startswith(f"orn{mid}_"))
-        for i, key in enumerate(keys):
+        for i, key in enumerate(keys[:4]):
             dx, dz = spots[i % len(spots)]
-            h = min(9.0, max(3.0, PROP39_BOUNDS[key]["bounds_rbx"][1] * 2.2))
+            h = min(7.0, max(3.0, PROP39_BOUNDS[key]["bounds_rbx"][1] * 2.2))
             ws.add(mesh_part(f"O39_{key}", key, dx, cz + dz, h,
-                             rot_y=(i * 37) % 360))
+                             rot_y=(i * 53 + mid * 29) % 360))
     # Mesin gold World 4 di plaza (kanan), part jangkar prompt.
     mx, mz = 58, -600 + 44
     ws.add(part("GoldDragonMachine", (11, 1.2, 10), (mx, 0.6, mz),
@@ -1798,12 +1797,6 @@ def rebuild033(ws):
         ws.add(part(f"R33StatueTop{mid}", (10.5, 0.9, 10.5),
                     (0, 2.85, pz), (255, 250, 240), "SmoothPlastic",
                     "Cylinder", can_collide=False))
-        for i in range(8):
-            ang = i / 8 * 6.28318
-            ws.add(part(f"R33StatueGem{mid}_{i}", (1.15, 1.15, 1.15),
-                        (6.1 * math.cos(ang), 2.5, pz + 6.1 * math.sin(ang)),
-                        accent if i % 2 == 0 else (120, 240, 200),
-                        "Neon", "Ball", can_collide=False))
         statue = mesh_part(f"R33Statue{mid}", f"dragon{mid}", 0, pz, 8.5,
                            rot_y=180, base_y=3.3)
         for prop in statue.props:
@@ -1822,11 +1815,6 @@ def rebuild033(ws):
             ws.add(part(f"R33PathEdge{mid}_{side}", (1.1, 0.55, 104),
                         (7.4 * side, 0.45, cz - 8), accent, "Neon",
                         can_collide=False))
-        for i, z in enumerate([cz + 22, cz + 8, cz - 12, cz - 38, cz - 52]):
-            for side in (-1, 1):
-                ws.add(part(f"R33Chevron{mid}_{i}_{side}", (3.4, 0.4, 1.2),
-                            (side * 1.5, 0.62, z), accent, "Neon",
-                            can_collide=False, rot=(0, side * 38, 0)))
         # 0.0.35: pohon/bunga/rumah generik sama di semua map DIHAPUS,
         # diganti kluster ornamen beridentitas per map (ornaments035).
     # Gerbang portal PUSARAN bergembok antar map (target).
@@ -1850,13 +1838,6 @@ def rebuild033(ws):
                         (0, 14.1, gz - i * 0.35), col, "Neon", "Cylinder",
                         can_collide=False, transparency=tr,
                         rot=(0, 0, 90)))
-        for i in range(10):
-            ang = i / 10 * 6.28318 * 1.6
-            r = 10.5 - i * 0.85
-            ws.add(part(f"R33Swirl{mid}_{i}", (1.5, 1.5, 1.5),
-                        (r * math.cos(ang), 14.1 + r * math.sin(ang),
-                         gz + 0.8), (255, 255, 255), "Neon", "Ball",
-                        can_collide=False, transparency=0.2))
         # Panel harga BESAR di depan gerbang (terbaca dari plaza).
         price_label = Item("TextLabel", "PriceText", [
             p_udim2("Size", 1, 0, 1, 0),
@@ -1886,9 +1867,6 @@ def rebuild033(ws):
             ws.add(part(f"R33GateSignPost{mid}_{side}", (0.8, 5.2, 0.8),
                         (6.2 * side, 2.6, gz + 9), (235, 175, 55), "Metal",
                         "Cylinder", can_collide=False))
-            ws.add(part(f"R33GateSignBall{mid}_{side}", (1.4, 1.4, 1.4),
-                        (6.2 * side, 5.6, gz + 9), accent, "Neon", "Ball",
-                        can_collide=False))
     # World Home: plaza radial ungu-pink + patung + pohon chunky.
     hx = 260
     for i in range(16):
@@ -1930,25 +1908,10 @@ def rebuild034(ws):
         ws.add(part(f"R34Hill{i}", (d, h, d), (x, h / 2 - 2, z),
                     (105, 205, 125) if i % 2 == 0 else (130, 220, 145),
                     "SmoothPlastic", "Ball", can_collide=False))
-        ws.add(part(f"R34HillTop{i}", (d * 0.45, h * 0.4, d * 0.45),
-                    (x, h - 2, z), (170, 240, 180), "SmoothPlastic",
-                    "Ball", can_collide=False))
-    # Pelangi raksasa di belakang gerbang Map 2.
-    rainbow = [(255, 110, 140), (255, 170, 80), (255, 230, 110),
-               (120, 230, 150), (110, 200, 255), (190, 150, 255)]
-    for j, col in enumerate(rainbow):
-        r = 46 - j * 3.2
-        for i in range(13):
-            ang = math.pi * i / 12
-            ws.add(part(f"R34Rainbow{j}_{i}", (4.6, 3.4, 3.4),
-                        (r * math.cos(ang), 6 + r * math.sin(ang) * 0.72,
-                         -92), col, "SmoothPlastic", "Ball",
-                        can_collide=False))
     # Pohon chunky besar + semak bunga pengapit jalur.
-    for i, (x, z, s) in enumerate([(-30, 62, 1.5), (30, 62, 1.5),
-                                   (-62, 34, 1.3), (62, 34, 1.3),
-                                   (-62, -20, 1.2), (62, -20, 1.2),
-                                   (-34, -24, 1.0), (34, -24, 1.0)]):
+    for i, (x, z, s) in enumerate([(-64, 38, 1.45), (58, 28, 1.1),
+                                   (-56, -26, 1.0), (66, -14, 1.35),
+                                   (-38, 64, 0.9)]):
         ws.add(part(f"R34Trunk{i}", (3.2 * s, 11 * s, 3.2 * s),
                     (x, 5.5 * s, z), (160, 105, 70), "Wood",
                     "Cylinder", can_collide=False))
@@ -1959,21 +1922,8 @@ def rebuild034(ws):
                         (r * 2 * s, r * 1.5 * s, r * 2 * s),
                         (x + dx * s, dy * s, z), col, "SmoothPlastic",
                         "Ball", can_collide=False))
-        for j in range(3):
-            ws.add(part(f"R34Apple{i}_{j}", (1.5, 1.5, 1.5),
-                        (x + (j - 1) * 5 * s, 10.5 * s, z + 5.5 * s),
-                        (255, 90, 110), "Neon", "Ball",
-                        can_collide=False))
-    # Awan melayang chunky.
-    for i, (x, y, z) in enumerate([(-55, 42, 20), (48, 48, -10),
-                                   (-30, 52, -70), (60, 44, 55)]):
-        for j, (dx, r) in enumerate([(0, 7), (-6, 5), (6, 5.5)]):
-            ws.add(part(f"R34Cloud{i}_{j}", (r * 2, r * 1.1, r * 1.6),
-                        (x + dx, y, z), (255, 255, 255),
-                        "SmoothPlastic", "Ball", can_collide=False,
-                        transparency=0.12))
     # Pagar bunga + lampu jalur plaza ke farming.
-    for i, z in enumerate(range(56, -24, -10)):
+    for i, z in enumerate(range(56, -24, -20)):
         for side in (-1, 1):
             ws.add(part(f"R34LampPost{i}_{side}", (0.7, 7, 0.7),
                         (10.5 * side, 3.5, z), (120, 90, 160), "Metal",
@@ -1984,9 +1934,6 @@ def rebuild034(ws):
             ws.add(part(f"R34Bush{i}_{side}", (4.2, 3.0, 4.2),
                         (14.5 * side, 1.5, z - 5), (110, 220, 140),
                         "SmoothPlastic", "Ball", can_collide=False))
-            ws.add(part(f"R34BushFlower{i}_{side}", (1.6, 1.6, 1.6),
-                        (14.5 * side, 3.4, z - 5), (255, 140, 200),
-                        "Neon", "Ball", can_collide=False))
     # Papan nama besar Map 1 di atas jalur masuk farming.
     for side in (-1, 1):
         ws.add(part(f"R34ArchPost{side}", (2.6, 16, 2.6),
@@ -2034,37 +1981,34 @@ def ornaments035(ws):
     ]
     gates_z = {1: -80, 2: -266, 3: -466, 4: -666, 5: -866, 6: None}
     # (dx, dz relatif cz, tinggi) — semua berpasangan simetris.
-    spots = [(58, 58, 13), (70, 16, 11), (34, -16, 9.5),
-             (78, -42, 12), (58, -70, 10.5)]
+    spots = [(70, 16, 11), (78, -42, 12)]  # 0.0.41: 2 pasang simetris
     def _fit(key, h):
         bx, by, _bz = MESH_BOUNDS[key]
         return h if bx / by <= 1.05 else h * 1.05 * by / bx
     for mid, cz, name, accent, accent2 in maps:
         key = f"orn{mid}"
         for i, (dx, dz, h) in enumerate(spots):
-            if mid == 1 and dz in (58, -16):
+            if False:
                 continue  # Map 1: plaza padat R34 + stand gold (-40,-14)
             for side in (-1, 1):
-                x, z = dx * side, cz + dz
-                ws.add(part(f"O35Disc{mid}_{i}_{side}", (h * 1.15, 0.35,
-                            h * 1.15), (x, 0.20, z), accent,
-                            "SmoothPlastic", "Cylinder", can_collide=False,
-                            transparency=0.25))
-                ws.add(mesh_part(f"O35Orn{mid}_{i}_{side}", key, x, z, _fit(key, h),
-                                 rot_y=(-18 if side < 0 else 18) + i * 7 * side))
+                # 0.0.42 asimetris alami (pemilik: tidak perlu
+                # simetris, yang penting enak dilihat).
+                jx = ((mid * 13 + i * 7 + (3 if side > 0 else 0)) % 9) - 4
+                jz = ((mid * 7 + i * 11 + (5 if side > 0 else 0)) % 13) - 6
+                x, z = dx * side + jx, cz + dz + jz
+                hh = h * (0.88 + ((mid + i + (1 if side > 0 else 0)) % 4) * 0.09)
+                ws.add(mesh_part(f"O35Orn{mid}_{i}_{side}", key, x, z, _fit(key, hh),
+                                 rot_y=side * (14 + (mid * 9 + i * 17) % 40)))
         # Pengapit gerbang portal (di luar jalur, menghadap plaza).
         gz = gates_z[mid]
         if gz is not None:
             for side in (-1, 1):
                 x, z = 30 * side, gz + 7
-                ws.add(part(f"O35GateDisc{mid}_{side}", (12, 0.35, 12),
-                            (x, 0.20, z), accent, "SmoothPlastic",
-                            "Cylinder", can_collide=False, transparency=0.25))
                 ws.add(mesh_part(f"O35GateOrn{mid}_{side}", key, x, z, _fit(key, 10.5),
                                  rot_y=-24 * side))
         # Lampu jalur bertema: tiang + bola cahaya + mahkota tema.
-        for i, dz in enumerate((30, 6, -18)):
-            if mid == 1 and dz != -18:
+        for i, dz in enumerate((-18,)):
+            if mid == 1:
                 continue  # lampu R34 sudah ada di jalur Map 1
             for side in (-1, 1):
                 x, z = 11 * side, cz + dz
@@ -2082,12 +2026,7 @@ def ornaments035(ws):
     # World Home: campuran meadow + galaksi simetris + papan nama.
     hx = 260
     for i, (key, dx, dz, h) in enumerate([("orn1", -56, 38, 12),
-                                          ("orn6", 56, 38, 12),
-                                          ("orn5", -58, -70, 11),
-                                          ("orn4", 58, -70, 11)]):
-        ws.add(part(f"O35HomeDisc{i}", (h * 1.15, 0.35, h * 1.15),
-                    (hx + dx, 0.20, dz), (190, 150, 255), "SmoothPlastic",
-                    "Cylinder", can_collide=False, transparency=0.25))
+                                          ("orn6", 56, 38, 12)]):
         ws.add(mesh_part(f"O35HomeOrn{i}", key, hx + dx, dz, _fit(key, h),
                          rot_y=18 if dx > 0 else -18))
     _grand_sign(ws, "O35Home", hx, -78, "World Home\nSemua Telur Naga",
@@ -2111,7 +2050,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.40"))
+                "Hatch A Dragon Simulator\nVersi 0.0.42"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),
@@ -2320,12 +2259,12 @@ def build_workspace():
                             accent, "SmoothPlastic", "Cylinder",
                             rot=(0, 90, 0)))
         posts = []
-        for x in range(x1, x2 + 1, 24):
+        for x in range(x1, x2 + 1, 40):
             if abs(x) > gap:
                 posts.append((x, z2))
             if mid == 6 or abs(x) > gap:
                 posts.append((x, z1))
-        for z in range(z1 + 17, z2, 17):
+        for z in range(z1 + 27, z2, 27):
             posts += [(x1, z), (x2, z)]
         posts += [(-gap - 1, z2), (gap + 1, z2)]
         if mid < 6:
@@ -2334,9 +2273,6 @@ def build_workspace():
             ws.add(part(f"FarmPost{mid}_{i}", (1.5, 3.6, 1.5),
                         (x, 1.8, z), (255, 255, 255), "SmoothPlastic",
                         "Ball"))
-            ws.add(part(f"FarmPostTop{mid}_{i}", (2.0, 2.0, 2.0),
-                        (x, 4.0, z), accent, "Neon", "Ball",
-                        can_collide=False))
         # Gerbang masuk: dua tiang tinggi + papan AREA FARMING.
         for i, xx in enumerate((-gap - 1, gap + 1)):
             ws.add(part(f"FarmGatePost{mid}_{i}", (2.0, 6.5, 2.0),
@@ -2436,7 +2372,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.39")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.42")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),

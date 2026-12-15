@@ -3985,6 +3985,30 @@ for mapId = 1, 6 do
 	-- 0.0.39 area farming 52% map: X -80..80, Z cz-70..cz+10.
 	FARM_ZONES[mapId] = { X1 = -80, X2 = 80, Z1 = cz - 70, Z2 = cz + 10 }
 end
+-- 0.0.42 spawn minion ACAK tersebar di area farming (pemilik:
+-- jangan di situ-situ terus), tiap respawn + awal server.
+local function randomMinionSpawn(object)
+	local mapValue = object:FindFirstChild("MapId")
+	local mapId = mapValue and mapValue:IsA("ValueBase") and mapValue.Value or 1
+	local zone = FARM_ZONES[math.clamp(mapId, 1, 6)]
+	local x = zone.X1 + 8 + math.random() * (zone.X2 - zone.X1 - 16)
+	local z = zone.Z1 + 8 + math.random() * (zone.Z2 - zone.Z1 - 16)
+	object.CFrame = CFrame.new(x, object.Position.Y, z)
+	object:SetAttribute("HomeX", x)
+	object:SetAttribute("HomeZ", z)
+	syncBreakableModel(object, math.random() * math.pi * 2)
+end
+do
+	local folder = Workspace:FindFirstChild("Minions")
+	if folder then
+		for _, object in ipairs(folder:GetChildren()) do
+			if object:IsA("BasePart") then
+				randomMinionSpawn(object)
+			end
+		end
+	end
+end
+
 local function isInFarmZone(pos, mapId)
 	local zone = mapId and FARM_ZONES[mapId]
 	if zone then
@@ -4614,6 +4638,7 @@ local function setupBreakable(object)
 							or 0
 					end
 				end
+				randomMinionSpawn(object)
 				applyMinionRarity()
 				object:SetAttribute("Alive", true)
 			end
@@ -4964,6 +4989,11 @@ task.spawn(function()
 			end
 		end
 		for minion, home in pairs(homes) do
+			local hx, hz = minion:GetAttribute("HomeX"), minion:GetAttribute("HomeZ")
+			if hx and hz then
+				home = Vector3.new(hx, home.Y, hz)
+				homes[minion] = home
+			end
 			if
 				minion.Parent
 				and minion:GetAttribute("Alive") == true
