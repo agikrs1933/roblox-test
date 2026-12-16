@@ -18,6 +18,16 @@ jangan anggap isi workspace = isi game live (live = 0.0.34 v61).
 
 ## Terpublish
 
+### 0.0.53 — Roblox v77
+MASTER VISUAL OVERHAUL lanjutan: gestur pemain idle/walk/run/
+jump/land/interaksi/hatch/victory, NPC bicara+balon+respon,
+naga berkedip/menoleh/perilaku penasaran-ngantuk-bahagia-
+bermain/perkenalan, egg cracking sequence lengkap, VFX breath/
+wing trail/portal/currency/highlight, environment animation,
+UI polish + sound orisinal, shrine Blender 2760 tris Approved
+di 6 map. Audit 12/12, publish v77 PRIVATE. NOT TESTED HP
+pemilik. Detail `ai-team/patch-0.0.53.md`.
+
 ### 0.0.52 — Roblox v76
 TOTAL VISUAL OVERHAUL: audit visual, lighting/atmosfer per world
 (7 zona), landmark tema + orb/kristal/firefly, NPC Pemandu Naga

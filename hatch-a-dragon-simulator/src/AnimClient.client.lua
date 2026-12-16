@@ -76,6 +76,10 @@ local PERSONALITY = {
 local function personalityOf(model)
 	return PERSONALITY[model:GetAttribute("RarityName")] or PERSONALITY.Basic
 end
+-- 0.0.53 perilaku hidup naga saat idle: penasaran, mengantuk,
+-- bahagia, bermain, normal. Di-roll ulang tiap beberapa detik
+-- per naga (offset index agar tidak serempak).
+local BEHAVIORS = { "Normal", "Curious", "Sleepy", "Happy", "Play", "Normal" }
 
 -- Engsel generik (sama dengan server): pivot attribute
 -- PivotOffset/HingeOffset + CenterOffset bila template
@@ -158,6 +162,10 @@ local function animateDragon(model, index, now, dt)
 			VisualPos = nil,
 			Vel = Vector3.zero,
 			Acc = 0,
+			Behavior = "Normal",
+			BehaviorUntil = 0,
+			BornAt = now,
+			BlinkPhase = index * 1.93,
 		}
 		dragonState[model] = st
 	end
@@ -198,8 +206,30 @@ local function animateDragon(model, index, now, dt)
 	-- sedang = kepakan lebih cepat/kuat; diam = kepakan hover.
 	local glide = speed > 15
 	local pers = personalityOf(model)
+	-- 0.0.53 perilaku idle + gesture perkenalan setelah hatch.
+	if attackState == "Idle" and speed < 3.5 and now > st.BehaviorUntil then
+		st.Behavior = BEHAVIORS[math.random(1, #BEHAVIORS)]
+		st.BehaviorUntil = now + math.random(30, 60) / 10
+	elseif attackState ~= "Idle" or speed >= 3.5 then
+		st.Behavior = "Normal"
+	end
+	local behavior = st.Behavior
+	local introAge = now - st.BornAt
+	local celebrateAt = player:GetAttribute("HatchCelebrateAt") or -9
+	local intro = (now - celebrateAt < 3 and introAge < 1.3)
+			and math.sin(math.min(1, introAge / 1.3) * math.pi)
+		or 0
 	local freq = (glide and 12.57 or (speed > 8 and 18.85 or 12.57)) * pers.Freq
 	local ampTarget = (glide and 0.18 or (speed > 8 and 1.5 or 1.35)) * pers.Amp
+	if behavior == "Sleepy" then
+		freq *= 0.45
+		ampTarget *= 0.35
+	elseif behavior == "Happy" then
+		freq *= 1.35
+		ampTarget *= 1.1
+	elseif behavior == "Play" then
+		freq *= 1.2
+	end
 	st.Amp += (ampTarget - st.Amp) * math.min(1, dt * 5)
 	st.Phase += freq * dt
 	local phase = st.Phase
@@ -208,16 +238,32 @@ local function animateDragon(model, index, now, dt)
 		+ gust * 0.35 -- kibasan: sayap menyapu ke bawah
 	-- Badan naik-turun sefase kepakan + pitch naik/turun/meluncur.
 	local bob = math.sin(phase) * 0.35 * math.min(1, st.Amp)
+	if behavior == "Happy" then
+		bob += math.abs(math.sin(now * 6 + index)) * 0.45
+	elseif behavior == "Sleepy" then
+		bob -= 0.35
+	end
+	bob += intro * 1.1
 	local pitch = math.clamp(vel.Y * 0.04, -0.35, 0.35)
 		+ math.sin(phase - 0.9) * 0.12 * math.min(1, st.Amp)
 		- (glide and 0.22 or 0) -- menunduk meluncur menyerang
 	local sway = math.sin(now * 2.2 + index * 2.0) * pers.Sway
+	-- Menoleh penasaran / miring kepala / roll bermain / spin intro.
+	local headYaw, headTilt, playRoll = sway, 0, 0
+	if behavior == "Curious" then
+		headYaw += math.sin(now * 1.4 + index * 2.7) * 0.55
+		headTilt = math.sin(now * 2.8 + index) * 0.28
+	elseif behavior == "Sleepy" then
+		headTilt = 0.22 + math.sin(now * 1.1 + index) * 0.08
+	elseif behavior == "Play" then
+		playRoll = math.sin(now * 3.4 + index * 1.9) * 0.55
+	end
 	local pivot = CFrame.new(
 		serverPivot.Position + Vector3.new(0, bob, 0) + serverPivot.LookVector * biteLunge
 	) * (serverPivot - serverPivot.Position) * CFrame.Angles(
-		pitch - gust * 0.18,
-		sway,
-		st.Bank + gust * 0.22
+		pitch - gust * 0.18 + headTilt * 0.4,
+		headYaw + intro * math.pi * 2 * math.min(1, introAge / 1.3),
+		st.Bank + gust * 0.22 + headTilt + playRoll
 	)
 	model:PivotTo(pivot)
 	st.VisualPos = pivot.Position
@@ -278,7 +324,14 @@ local function animateDragon(model, index, now, dt)
 	-- Rahang membuka saat meluncur menyerang.
 	local jaw = model:FindFirstChild("LowerJaw")
 	if jaw then
-		local open = jawOpen or (glide and 1 or (speed > 8 and 0.5 or 0.12))
+		local open = jawOpen
+			or (
+				glide and 1
+				or (
+					speed > 8 and 0.5
+					or (behavior == "Sleepy" and 0.3 or (behavior == "Happy" and 0.35 or 0.12))
+				)
+			)
 		if isNewTemplate then
 			hingePart(pivot, jaw, CFrame.Angles(-open * 0.55, 0, 0))
 		else
@@ -326,6 +379,84 @@ local function animateDragon(model, index, now, dt)
 		aura.Color = ColorSequence.new(pers.Aura)
 		aura.LightEmission = 1
 		aura.Parent = model.PrimaryPart
+	end
+	-- 0.0.53 berkedip: kelopak klien di wajah (-Z), menutup
+	-- singkat tiap ~3 dtk; mengantuk = setengah tertutup.
+	for _, side in ipairs({ -1, 1 }) do
+		local lidName = side < 0 and "ClientEyelidL" or "ClientEyelidR"
+		local lid = model:FindFirstChild(lidName)
+		if not lid then
+			lid = Instance.new("Part")
+			lid.Name = lidName
+			lid.Shape = Enum.PartType.Ball
+			lid.Material = Enum.Material.SmoothPlastic
+			lid.Color = Color3.fromRGB(70, 55, 95)
+			lid.Anchored = true
+			lid.CanCollide = false
+			lid.CanQuery = false
+			lid.CanTouch = false
+			lid.Parent = model
+		end
+		local blinkCycle = (now + st.BlinkPhase) % 3.1
+		local closed = blinkCycle < 0.13 and math.sin(blinkCycle / 0.13 * math.pi) or 0
+		if behavior == "Sleepy" then
+			closed = math.max(closed, 0.75)
+		end
+		lid.Size = Vector3.new(0.36, 0.05 + closed * 0.30, 0.10) * math.max(ds, 0.19) * 2.2
+		lid.Transparency = closed < 0.08 and 1 or 0.05
+		lid.CFrame = pivot * CFrame.new(side * 0.42 * ds * 2.2, 0.40 * ds * 2.2, -0.74 * ds * 2.2)
+	end
+	-- 0.0.53 wing trail: jejak sayap saat cepat / rarity tinggi.
+	if model.PrimaryPart then
+		for _, side in ipairs({ -1, 1 }) do
+			local wing = model:FindFirstChild(side < 0 and "LeftWing" or "RightWing")
+			if wing then
+				local trail = wing:FindFirstChild("WingTrail")
+				if not trail then
+					local a0 = Instance.new("Attachment")
+					a0.Name = "TrailA0"
+					a0.Position = Vector3.new(side * wing.Size.X * 0.45, 0, 0)
+					a0.Parent = wing
+					local a1 = Instance.new("Attachment")
+					a1.Name = "TrailA1"
+					a1.Position = Vector3.new(side * wing.Size.X * 0.45, -wing.Size.Y * 0.3, 0)
+					a1.Parent = wing
+					trail = Instance.new("Trail")
+					trail.Name = "WingTrail"
+					trail.Attachment0 = a0
+					trail.Attachment1 = a1
+					trail.Lifetime = 0.35
+					trail.MinLength = 0.1
+					trail.Color = ColorSequence.new(pers.Aura or Color3.fromRGB(255, 220, 240))
+					trail.Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0.45),
+						NumberSequenceKeypoint.new(1, 1),
+					})
+					trail.LightEmission = 0.8
+					trail.Parent = wing
+				end
+				trail.Enabled = speed > 8 or pers.Aura ~= nil
+			end
+		end
+		-- 0.0.53 partikel napas elemen dari mulut saat Breath.
+		local breathFx = model.PrimaryPart:FindFirstChild("BreathParticles")
+		if not breathFx then
+			breathFx = Instance.new("ParticleEmitter")
+			breathFx.Name = "BreathParticles"
+			breathFx.Rate = 0
+			breathFx.Lifetime = NumberRange.new(0.35, 0.7)
+			breathFx.Speed = NumberRange.new(9, 14)
+			breathFx.SpreadAngle = Vector2.new(16, 16)
+			breathFx.EmissionDirection = Enum.NormalId.Front
+			breathFx.Size = NumberSequence.new(0.45)
+			breathFx.LightEmission = 1
+			breathFx.Parent = model.PrimaryPart
+		end
+		if attackState == "Breath" then
+			breathFx.Color =
+				ColorSequence.new(Config.ElementColorForMap(model:GetAttribute("MapId") or 1))
+			breathFx:Emit(2)
+		end
 	end
 	-- Squash-stretch badan mengikuti kepakan.
 	local body = model.PrimaryPart
@@ -534,7 +665,25 @@ local function applyZone(zone)
 	end
 end
 local envBase = {}
+local npcBubbles = {}
+local NPC_LINES = {
+	"Ketuk telur di map untuk hatch!",
+	"Dragon Meadow cerah hari ini!",
+	"Farming di dalam pagar ya!",
+	"Naga rarity tinggi punya aura!",
+	"Rebirth memberi skill point!",
+	"God Tier masih terkunci...",
+}
+local nearHighlight = Instance.new("Highlight")
+nearHighlight.Name = "NearInteractHighlight"
+nearHighlight.FillTransparency = 0.82
+nearHighlight.OutlineTransparency = 0.25
+nearHighlight.OutlineColor = Color3.fromRGB(255, 230, 130)
+nearHighlight.DepthMode = Enum.HighlightDepthMode.Occluded
+nearHighlight.Parent = Workspace
 local function animateEnvironment(now, camPos)
+	local root = player.Character and player.Character.PrimaryPart
+	local nearest, nearestDist = nil, 20
 	for _, obj in ipairs(Workspace:GetChildren()) do
 		if obj:IsA("BasePart") and camPos and (obj.Position - camPos).Magnitude < 130 then
 			if obj.Name:sub(1, 11) == "OverhaulOrb" then
@@ -557,63 +706,283 @@ local function animateEnvironment(now, camPos)
 					* CFrame.Angles(0, math.sin(now * 0.8 + base.Position.Z) * 0.08, 0)
 			elseif obj.Name:sub(1, 15) == "OverhaulCrystal" then
 				obj.Transparency = 0.10 + math.sin(now * 2.4 + obj.Position.X) * 0.07
+			elseif obj.Name:sub(1, 15) == "OverhaulButterfly" then
+				-- Kupu-kupu / kunang tema: orbit kecil + kepak skala.
+				local base = envBase[obj]
+				if not base then
+					base = obj.CFrame
+					envBase[obj] = base
+				end
+				local t = now * 0.9 + base.Position.X * 0.35
+				obj.CFrame = base
+					* CFrame.new(
+						math.sin(t) * 5,
+						math.sin(now * 2.3 + t) * 1.1,
+						math.cos(t * 0.8) * 4
+					)
+					* CFrame.Angles(0, -t, 0)
+				obj.Size = Vector3.new(0.9 + math.abs(math.sin(now * 11 + t)) * 0.9, 0.16, 0.62)
+			elseif
+				obj.Name:find("Tree", 1, true)
+				or obj.Name:find("Leaf", 1, true)
+				or obj.Name:find("Flower", 1, true)
+				or obj.Name:find("Grass", 1, true)
+			then
+				-- Pohon/daun/bunga/rumput bergoyang lembut.
+				local base = envBase[obj]
+				if not base then
+					base = obj.CFrame
+					envBase[obj] = base
+				end
+				obj.CFrame = base
+					* CFrame.Angles(
+						math.sin(now * 1.3 + base.Position.X * 0.2) * 0.018,
+						0,
+						math.cos(now * 1.1 + base.Position.Z * 0.2) * 0.022
+					)
+			elseif obj.Name:find("Cloud", 1, true) then
+				local base = envBase[obj]
+				if not base then
+					base = obj.CFrame
+					envBase[obj] = base
+				end
+				obj.CFrame = base * CFrame.new(((now * 0.55 + base.Position.X) % 36) - 18, 0, 0)
+			elseif
+				obj.Name:find("Fountain", 1, true)
+				or obj.Name:find("Waterfall", 1, true)
+				or obj.Name == "Water"
+			then
+				-- Air berdenyut halus (skala Y + transparansi).
+				local base = envBase[obj]
+				if not base then
+					base = { CFrame = obj.CFrame, Size = obj.Size, T = obj.Transparency }
+					envBase[obj] = base
+				end
+				local pulse = 1 + math.sin(now * 3.2 + obj.Position.X) * 0.05
+				obj.Size = Vector3.new(base.Size.X, base.Size.Y * pulse, base.Size.Z)
+				obj.Transparency = math.clamp(base.T + math.sin(now * 2.6) * 0.05, 0, 0.92)
+			elseif obj.Name:find("Lamp", 1, true) then
+				obj.Transparency = 0.04 + math.abs(math.sin(now * 2.2 + obj.Position.Z)) * 0.10
+			end
+			if root and obj.Name:find("EggMesh", 1, true) then
+				local d = (obj.Position - root.Position).Magnitude
+				if d < nearestDist then
+					nearest, nearestDist = obj, d
+				end
 			end
 		elseif obj:IsA("Model") and obj.Name:sub(1, 8) == "GuideNPC" then
 			local pivot = obj:GetPivot()
 			if camPos and (pivot.Position - camPos).Magnitude < 90 then
 				local base = envBase[obj]
 				if not base then
-					base = { Pivot = pivot, Parts = {} }
+					base = { Pivot = pivot, Parts = {}, Sizes = {} }
 					for _, part in ipairs(obj:GetChildren()) do
 						if part:IsA("BasePart") then
 							base.Parts[part.Name] = pivot:Inverse() * part.CFrame
+							base.Sizes[part.Name] = part.Size
 						end
 					end
 					envBase[obj] = base
 				end
 				local breathe = math.sin(now * 2.1) * 0.06
-				local near = player.Character
-					and player.Character.PrimaryPart
-					and (player.Character.PrimaryPart.Position - pivot.Position).Magnitude < 16
+				local dist = root and (root.Position - pivot.Position).Magnitude or 999
+				local near = dist < 16
+				local talking = dist < 11
+				-- Menoleh ke pemain saat dekat, melihat sekitar saat jauh.
+				local lookYaw = math.sin(now * 0.7) * 0.35
+				if near and root then
+					local toPlayer = root.Position - pivot.Position
+					lookYaw = math.clamp(math.atan2(-toPlayer.X, -toPlayer.Z), -0.8, 0.8)
+				end
 				for _, part in ipairs(obj:GetChildren()) do
 					local rel = base.Parts[part.Name]
 					if rel then
 						local extra = CFrame.new(0, breathe, 0)
 						if part.Name == "Head" or part.Name == "Hat" or part.Name == "HatTop" then
-							extra = extra * CFrame.Angles(0, math.sin(now * 0.7) * 0.35, 0)
+							extra = extra
+								* CFrame.Angles(
+									talking and math.sin(now * 5) * 0.07 or 0,
+									lookYaw,
+									0
+								)
+						elseif part.Name == "Mouth" then
+							-- Mulut bicara membuka-menutup.
+							local bs = base.Sizes[part.Name]
+							part.Size = Vector3.new(
+								bs.X,
+								bs.Y
+									* (talking and (0.6 + math.abs(math.sin(now * 9)) * 1.5) or 0.7),
+								bs.Z
+							)
+							extra = extra * CFrame.Angles(0, lookYaw, 0)
 						elseif part.Name == "RightArm" and near then
-							extra = CFrame.Angles(0, 0, -2.4 + math.sin(now * 7) * 0.45)
+							-- Respon interaksi: melambai + gestur bicara.
+							extra = talking
+									and CFrame.Angles(math.sin(now * 4.6) * 0.55 - 0.5, 0, -0.7)
+								or CFrame.Angles(0, 0, -2.4 + math.sin(now * 7) * 0.45)
 						elseif part.Name == "LeftArm" then
-							extra = extra * CFrame.Angles(math.sin(now * 2.1) * 0.12, 0, 0.1)
+							extra = extra
+								* CFrame.Angles(
+									talking and math.cos(now * 4.2) * 0.5 - 0.4
+										or math.sin(now * 2.1) * 0.12,
+									0,
+									0.1
+								)
 						end
 						part.CFrame = base.Pivot * extra * rel
 					end
 				end
+				-- Balon bicara saat pemain dekat.
+				local bubble = npcBubbles[obj]
+				if not bubble then
+					local head = obj:FindFirstChild("Head")
+					if head then
+						bubble = Instance.new("BillboardGui")
+						bubble.Name = "GuideSpeech"
+						bubble.Size = UDim2.new(0, 190, 0, 46)
+						bubble.StudsOffset = Vector3.new(0, 3.4, 0)
+						bubble.AlwaysOnTop = false
+						bubble.MaxDistance = 42
+						bubble.Adornee = head
+						local label = Instance.new("TextLabel")
+						label.Name = "Line"
+						label.Size = UDim2.new(1, 0, 1, 0)
+						label.BackgroundColor3 = Color3.fromRGB(30, 34, 70)
+						label.BackgroundTransparency = 0.08
+						label.TextColor3 = Color3.new(1, 1, 1)
+						label.Font = Enum.Font.FredokaOne
+						label.TextSize = 14
+						label.TextWrapped = true
+						label.Parent = bubble
+						local corner = Instance.new("UICorner")
+						corner.CornerRadius = UDim.new(0, 14)
+						corner.Parent = label
+						bubble.Parent = obj
+						npcBubbles[obj] = bubble
+					end
+				end
+				if bubble then
+					bubble.Enabled = talking
+					if talking then
+						local mapNo = tonumber(obj.Name:sub(9)) or 1
+						local line = NPC_LINES[((math.floor(now / 4) + mapNo) % #NPC_LINES) + 1]
+						bubble.Line.Text = line
+					end
+				end
+				if root and dist < nearestDist then
+					nearest, nearestDist = obj, dist
+				end
 			end
 		end
 	end
+	nearHighlight.Adornee = nearest
+	nearHighlight.Enabled = nearest ~= nil
 end
--- Gesture kemenangan pemain setelah hatch (attribute dari HudClient).
-local function animateCelebration(now)
-	local at = player:GetAttribute("HatchCelebrateAt") or 0
-	local age = now - at
-	if age < 0 or age > 1.4 then
-		return
-	end
+-- 0.0.53 gestur pemain prosedural (overlay Motor6D.Transform
+-- di atas animasi bawaan): idle napas, walk/run ayunan lengan+
+-- kaki+lean, jump/freefall tangan naik, land squash, interaksi
+-- (prompt server / klik UI), hatch + victory tangan terangkat.
+local gestureState = { WasAir = false, LandAt = -9, Phase = 0 }
+local function jointOf(char, name)
+	local joint = char:FindFirstChild(name, true)
+	return joint and joint:IsA("Motor6D") and joint or nil
+end
+local function animatePlayerGestures(dt)
+	local now = os.clock()
 	local char = player.Character
 	if not char then
 		return
 	end
-	local raise = math.sin(math.min(1, age / 1.4) * math.pi)
-	for _, jointName in ipairs({ "RightShoulder", "LeftShoulder" }) do
-		local joint = char:FindFirstChild(jointName, true)
-		if joint and joint:IsA("Motor6D") then
-			joint.Transform =
-				CFrame.Angles(0, 0, (jointName == "RightShoulder" and -1 or 1) * raise * 2.6)
+	local humanoid = char:FindFirstChildOfClass("Humanoid")
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root then
+		return
+	end
+	local state = humanoid:GetState()
+	local air = state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall
+	if gestureState.WasAir and not air then
+		gestureState.LandAt = now
+	end
+	gestureState.WasAir = air
+	local speed =
+		Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
+	local moving = speed > 1.5 and not air
+	local running = speed > 12.5
+	gestureState.Phase += dt * (running and 11 or 7.5) * math.clamp(speed / 10, 0.4, 1.6)
+	local swing = moving and math.sin(gestureState.Phase) * (running and 0.95 or 0.62) or 0
+	local breathe = math.sin(now * 2.0) * 0.05
+	local landAge = now - gestureState.LandAt
+	local land = landAge < 0.38 and math.sin(landAge / 0.38 * math.pi) or 0
+	-- Interaksi: attribute server (prompt) / lokal (klik UI).
+	local interactAge = Workspace:GetServerTimeNow() - (player:GetAttribute("InteractAt") or -99)
+	local interactLocal = now - (player:GetAttribute("GestureLocalAt") or -99)
+	local interact = math.max(
+		interactAge < 0.7 and math.sin(interactAge / 0.7 * math.pi) or 0,
+		interactLocal < 0.7 and math.sin(interactLocal / 0.7 * math.pi) or 0
+	)
+	local celebrateAge = now - (player:GetAttribute("HatchCelebrateAt") or -99)
+	local celebrate = celebrateAge < 1.6 and math.sin(math.min(1, celebrateAge / 1.6) * math.pi)
+		or 0
+	local function setJoint(name, cf)
+		local joint = jointOf(char, name)
+		if joint then
+			joint.Transform = cf
 		end
 	end
+	-- Lengan: ayunan berlawanan kaki; jump/celebrate terangkat;
+	-- interaksi tangan kanan meraih ke depan.
+	local armR = CFrame.Angles(
+		swing + breathe - interact * 1.15 - celebrate * 0.4,
+		0,
+		-0.08 - (air and 2.2 or 0) - celebrate * 2.55 + land * 0.5
+	)
+	local armL = CFrame.Angles(
+		-swing - breathe,
+		0,
+		0.08 + (air and 2.2 or 0) + celebrate * 2.55 - land * 0.5
+	)
+	setJoint("RightShoulder", armR)
+	setJoint("LeftShoulder", armL)
+	-- Kaki: ayunan walk/run, tuck saat jump, tekuk saat land.
+	local legSwing = moving and math.sin(gestureState.Phase) * (running and 1.0 or 0.7) or 0
+	setJoint("RightHip", CFrame.Angles(-legSwing - (air and 0.55 or 0) - land * 0.45, 0, 0.03))
+	setJoint("LeftHip", CFrame.Angles(legSwing - (air and 0.25 or 0) - land * 0.45, 0, -0.03))
+	setJoint("RightKnee", CFrame.Angles((air and 0.8 or land * 0.7), 0, 0))
+	setJoint("LeftKnee", CFrame.Angles((air and 0.5 or land * 0.7), 0, 0))
+	setJoint("RightElbow", CFrame.Angles(-0.25 - math.abs(swing) * 0.4 - interact * 0.3, 0, 0))
+	setJoint("LeftElbow", CFrame.Angles(-0.25 - math.abs(swing) * 0.4, 0, 0))
+	-- Kepala + pinggang: napas idle, lean run, tunduk land.
+	setJoint(
+		"Neck",
+		CFrame.Angles(
+			breathe * 0.6 + (running and 0.12 or 0) + land * 0.25 - celebrate * 0.18,
+			moving and 0 or math.sin(now * 0.6) * 0.16,
+			0
+		)
+	)
+	setJoint(
+		"Waist",
+		CFrame.Angles(
+			(running and 0.22 or (moving and 0.08 or breathe)) + land * 0.38 - celebrate * 0.12,
+			moving and math.sin(gestureState.Phase) * 0.10 or 0,
+			0
+		)
+	)
+	setJoint(
+		"Root",
+		CFrame.new(
+			0,
+			(moving and math.abs(math.sin(gestureState.Phase)) * 0.09 or breathe * 0.35)
+				- land * 0.22,
+			0
+		)
+	)
 end
-
+RunService:BindToRenderStep(
+	"HatchPlayerGestures",
+	Enum.RenderPriority.Character.Value + 1,
+	animatePlayerGestures
+)
 local zoneTimer = 0
 RunService.RenderStepped:Connect(function(dt)
 	local now = os.clock()
@@ -631,7 +1000,6 @@ RunService.RenderStepped:Connect(function(dt)
 	local camera = Workspace.CurrentCamera
 	local camPos = camera and camera.CFrame.Position
 	animateEnvironment(now, camPos)
-	animateCelebration(now)
 	zoneTimer += dt
 	if zoneTimer > 0.5 then
 		zoneTimer = 0

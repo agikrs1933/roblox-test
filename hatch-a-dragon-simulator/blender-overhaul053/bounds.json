@@ -1,0 +1,44 @@
+{
+  "name": "CrystalEggShrine053",
+  "patch": "0.0.53",
+  "description": "Original low-poly cute-fantasy crystal egg shrine with dragon perch bar; single joined mesh, flat shading, vertex colours, one material.",
+  "units": "Blender units (approx. Roblox studs); origin at ground centre, front facing -Y in Blender / +Z after glTF Y-up export",
+  "bounds": {
+    "x": 4.9,
+    "y": 5.1078,
+    "z": 6.04
+  },
+  "bounds_blender_xyz": {
+    "x": 4.9,
+    "y": 5.1078,
+    "z": 6.04
+  },
+  "min_blender": {
+    "x": -2.45,
+    "y": -2.695,
+    "z": 0.0
+  },
+  "max_blender": {
+    "x": 2.45,
+    "y": 2.4128,
+    "z": 6.04
+  },
+  "bounds_glb_yup_xyz": {
+    "x": 4.9,
+    "y": 6.04,
+    "z": 5.1078
+  },
+  "triangles": 2760,
+  "tris": 2760,
+  "vertices": 1548,
+  "objects": 1,
+  "materials": 1,
+  "vertex_colors": true,
+  "flat_shading": true,
+  "files": {
+    "glb": "crystal-egg-shrine-053.glb",
+    "render_png": "render-crystal-egg-shrine-053-gameplay.png",
+    "blend": "crystal-egg-shrine-053.blend",
+    "build_script": "build_shrine053.py"
+  }
+}

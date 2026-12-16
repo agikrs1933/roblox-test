@@ -25,6 +25,37 @@ local revealPower = reveal:WaitForChild("RevealPower")
 local Config = require(ReplicatedStorage:WaitForChild("GameConfig"))
 local notifyRemote = ReplicatedStorage:WaitForChild("Notify")
 
+-- 0.0.53 suara UI orisinal sintesis sendiri (aset milik
+-- pengguna, sama dengan server): pop klik, coin reward,
+-- hatch, break. Pitch divariasikan per kejadian.
+local SOUND_IDS = {
+	pop = "rbxassetid://124457035147034",
+	coin = "rbxassetid://117283408446470",
+	hatch = "rbxassetid://91610728924550",
+	breakSound = "rbxassetid://118735439506224",
+}
+local soundPool = {}
+local lastSoundAt = {}
+local function playUiSound(name, pitch, volume)
+	local now = os.clock()
+	if lastSoundAt[name] and now - lastSoundAt[name] < 0.09 then
+		return
+	end
+	lastSoundAt[name] = now
+	local sound = soundPool[name]
+	if not sound then
+		sound = Instance.new("Sound")
+		sound.Name = "UiSound_" .. name
+		sound.SoundId = SOUND_IDS[name]
+		sound.Parent = gui
+		soundPool[name] = sound
+	end
+	sound.PlaybackSpeed = pitch or 1
+	sound.Volume = volume or 0.35
+	sound.TimePosition = 0
+	sound:Play()
+end
+
 local leaderstats = player:WaitForChild("leaderstats")
 local gold = leaderstats:WaitForChild("Gold")
 local gems = leaderstats:WaitForChild("Gems")
@@ -247,8 +278,60 @@ local function refresh()
 	end
 end
 
-gold.Changed:Connect(refresh)
-gems.Changed:Connect(refresh)
+-- 0.0.53 VFX currency: label +N melayang ke bar atas + bunyi
+-- coin + pill membal saat Gold/Gems bertambah (reward).
+local prevCurrency = { Gold = gold.Value, Gems = gems.Value }
+local function currencyFly(kind, delta)
+	if delta <= 0 then
+		return
+	end
+	playUiSound("coin", kind == "Gems" and 1.35 or 1.05, 0.30)
+	local label = Instance.new("TextLabel")
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.new(0.5, kind == "Gems" and 60 or -60, 0.62, 0)
+	label.Size = UDim2.new(0, 170, 0, 34)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextSize = 24
+	label.Text = "+" .. formatNumber(delta) .. (kind == "Gems" and " ◆" or " Gold")
+	label.TextColor3 = kind == "Gems" and Color3.fromRGB(120, 230, 255)
+		or Color3.fromRGB(255, 225, 120)
+	label.TextStrokeColor3 = Color3.fromRGB(40, 30, 10)
+	label.TextStrokeTransparency = 0.25
+	label.ZIndex = 43
+	label.Parent = gui
+	TweenService
+		:Create(label, TweenInfo.new(0.95, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.new(1, kind == "Gems" and -130 or -230, 0, 16),
+			TextTransparency = 0.15,
+		})
+		:Play()
+	task.delay(1.0, function()
+		label:Destroy()
+	end)
+	local pill = kind == "Gems" and gemsLabel or goldLabel
+	local scale = pill:FindFirstChildOfClass("UIScale")
+	if not scale then
+		scale = Instance.new("UIScale")
+		scale.Parent = pill
+	end
+	scale.Scale = 1.22
+	TweenService:Create(
+		scale,
+		TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ Scale = 1 }
+	):Play()
+end
+gold.Changed:Connect(function(value)
+	currencyFly("Gold", value - prevCurrency.Gold)
+	prevCurrency.Gold = value
+	refresh()
+end)
+gems.Changed:Connect(function(value)
+	currencyFly("Gems", value - prevCurrency.Gems)
+	prevCurrency.Gems = value
+	refresh()
+end)
 rebirths.Changed:Connect(refresh)
 player:GetAttributeChangedSignal("DragonPower"):Connect(refresh)
 player:GetAttributeChangedSignal("DragonCount"):Connect(refresh)
@@ -280,6 +363,7 @@ local function displayReveal(dragonName, rarityName, power, color)
 	reveal.Visible = true
 	-- 0.0.52 hatching light + gesture kemenangan pemain.
 	player:SetAttribute("HatchCelebrateAt", os.clock())
+	playUiSound("hatch", 1, 0.5)
 	local flash = Instance.new("Frame")
 	flash.AnchorPoint = Vector2.new(0.5, 0.5)
 	flash.Position = UDim2.new(0.5, 0, 0.42, 0)
@@ -418,6 +502,29 @@ local function playHatchCrack(count, isGold)
 		table.insert(eggs, { Egg = egg, Cracks = cracks })
 	end
 	crackFrame.Visible = true
+	playUiSound("breakSound", 0.8, 0.35)
+	-- 0.0.53 energi berkumpul: cincin cahaya menyusut ke telur.
+	local ring = Instance.new("Frame")
+	ring.Name = "HatchEnergyRing"
+	ring.AnchorPoint = Vector2.new(0.5, 0.5)
+	ring.Position = UDim2.new(0.5, 0, 0.5, 0)
+	ring.Size = UDim2.new(0, 330, 0, 330)
+	ring.BackgroundTransparency = 1
+	ring.ZIndex = 18
+	ring.Parent = crackFrame
+	local ringStroke = Instance.new("UIStroke")
+	ringStroke.Color = isGold and Config.GoldWingColor or Color3.fromRGB(255, 190, 230)
+	ringStroke.Thickness = 5
+	ringStroke.Transparency = 0.15
+	ringStroke.Parent = ring
+	local ringCorner = Instance.new("UICorner")
+	ringCorner.CornerRadius = UDim.new(1, 0)
+	ringCorner.Parent = ring
+	TweenService:Create(
+		ring,
+		TweenInfo.new(1.0, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ Size = UDim2.new(0, 120, 0, 120) }
+	):Play()
 	task.spawn(function()
 		for step = 1, 12 do
 			if crackToken ~= token then
@@ -440,8 +547,32 @@ local function playHatchCrack(count, isGold)
 			end
 			task.wait(0.08)
 		end
-		-- Kilatan retak penuh lalu telur pecah menghilang.
+		-- Kilatan retak penuh, cangkang terbelah dua, lalu hilang.
+		playUiSound("breakSound", 1.15, 0.45)
 		for _, entry in ipairs(eggs) do
+			for _, dir in ipairs({ -1, 1 }) do
+				local shell = Instance.new("Frame")
+				shell.AnchorPoint = Vector2.new(0.5, 0.5)
+				shell.Position = entry.Egg.Position
+				shell.Size = UDim2.new(0, 38, 0, 92)
+				shell.BackgroundColor3 = entry.Egg.BackgroundColor3
+				shell.BorderSizePixel = 0
+				shell.Rotation = dir * 18
+				shell.ZIndex = 22
+				shell.Parent = crackFrame
+				local shellCorner = Instance.new("UICorner")
+				shellCorner.CornerRadius = UDim.new(0.5, 0)
+				shellCorner.Parent = shell
+				TweenService:Create(
+					shell,
+					TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+					{
+						Position = entry.Egg.Position + UDim2.new(0, dir * 86, 0, 46),
+						Rotation = dir * 95,
+						BackgroundTransparency = 1,
+					}
+				):Play()
+			end
 			entry.Egg.BackgroundColor3 = Color3.fromRGB(255, 250, 220)
 			TweenService:Create(
 				entry.Egg,
@@ -477,6 +608,37 @@ notifyRemote.OnClientEvent:Connect(
 	function(message, color, kind, dragonName, rarityName, power, extra)
 		if kind == "hatchAnim" then
 			playHatchCrack(dragonName, extra == true)
+			return
+		end
+		if kind == "portal" then
+			-- 0.0.53 VFX portal/teleport: cincin mengembang + whoosh.
+			playUiSound("pop", 0.55, 0.5)
+			local ring = Instance.new("Frame")
+			ring.AnchorPoint = Vector2.new(0.5, 0.5)
+			ring.Position = UDim2.new(0.5, 0, 0.5, 0)
+			ring.Size = UDim2.new(0, 80, 0, 80)
+			ring.BackgroundTransparency = 1
+			ring.ZIndex = 42
+			ring.Parent = gui
+			local stroke = Instance.new("UIStroke")
+			stroke.Color = Color3.fromRGB(150, 220, 255)
+			stroke.Thickness = 7
+			stroke.Parent = ring
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(1, 0)
+			corner.Parent = ring
+			TweenService:Create(
+				ring,
+				TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ Size = UDim2.new(0, 620, 0, 620) }
+			):Play()
+			TweenService:Create(stroke, TweenInfo.new(0.65), { Transparency = 1 }):Play()
+			task.delay(0.7, function()
+				ring:Destroy()
+			end)
+			if message and message ~= "" then
+				showNotify(message, color)
+			end
 			return
 		end
 		if kind == "hatch" then
@@ -1630,8 +1792,26 @@ end
 player:GetAttributeChangedSignal("IsOwner"):Connect(refreshDebugVisibility)
 refreshDebugVisibility()
 
--- 0.0.52 feedback tekan tombol konsisten (skala membal halus).
+-- 0.0.52 feedback tekan tombol + 0.0.53 gestur interaksi,
+-- bunyi klik orisinal, dan transisi panel membal halus.
 for _, obj in ipairs(gui:GetDescendants()) do
+	if obj:IsA("Frame") and obj.Name:find("Panel", 1, true) then
+		local panelScale = obj:FindFirstChildOfClass("UIScale")
+		if not panelScale then
+			panelScale = Instance.new("UIScale")
+			panelScale.Parent = obj
+		end
+		obj:GetPropertyChangedSignal("Visible"):Connect(function()
+			if obj.Visible then
+				panelScale.Scale = 0.94
+				TweenService:Create(
+					panelScale,
+					TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+					{ Scale = 1 }
+				):Play()
+			end
+		end)
+	end
 	if obj:IsA("TextButton") or obj:IsA("ImageButton") then
 		local scale = obj:FindFirstChildOfClass("UIScale")
 		if not scale then
@@ -1639,6 +1819,8 @@ for _, obj in ipairs(gui:GetDescendants()) do
 			scale.Parent = obj
 		end
 		obj.MouseButton1Down:Connect(function()
+			player:SetAttribute("GestureLocalAt", os.clock())
+			playUiSound("pop", 1.25, 0.18)
 			TweenService:Create(scale, TweenInfo.new(0.08), { Scale = 0.94 }):Play()
 		end)
 		obj.MouseButton1Up:Connect(function()

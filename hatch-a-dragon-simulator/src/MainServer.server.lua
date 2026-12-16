@@ -3448,10 +3448,11 @@ local function hatchEgg(player, mapId, isGold, quiet, freeDebug, count)
 						entry.Light.Brightness = 1.2 + step * 0.35
 					end
 				end
-				if step == 10 then
-					-- Retakan cahaya di tiap telur.
+				if step == 6 or step == 9 or step == 12 then
+					-- 0.0.53 retakan cahaya bertahap makin banyak.
+					playSoundAt(eggs[1].Pos, "breakSound", 0.35)
 					for _, entry in ipairs(eggs) do
-						for crack = 1, 3 do
+						for crack = 1, step - 5 do
 							local line = Instance.new("Part")
 							line.Name = "EggCrack"
 							line.Size = Vector3.new(0.16, 1.7, 0.16)
@@ -3464,7 +3465,7 @@ local function hatchEgg(player, mapId, isGold, quiet, freeDebug, count)
 								* CFrame.Angles(0, crack * 2.1, 0.5)
 								* CFrame.new(0, 0, -0.82)
 							line.Parent = Workspace
-							task.delay(0.45, function()
+							task.delay(0.9, function()
 								line:Destroy()
 							end)
 						end
@@ -3472,8 +3473,57 @@ local function hatchEgg(player, mapId, isGold, quiet, freeDebug, count)
 				end
 				task.wait(0.075)
 			end
+			-- 0.0.53 energi berkumpul: cincin menyusut ke telur.
+			for _, entry in ipairs(eggs) do
+				local ring = Instance.new("Part")
+				ring.Name = "HatchEnergyRing"
+				ring.Shape = Enum.PartType.Cylinder
+				ring.Material = Enum.Material.Neon
+				ring.Color = entry.Rarity.Color
+				ring.Transparency = 0.35
+				ring.Anchored = true
+				ring.CanCollide = false
+				ring.CanQuery = false
+				ring.CanTouch = false
+				ring.Parent = Workspace
+				for ringStep = 1, 5 do
+					local scale = 9 - ringStep * 1.4
+					ring.Size = Vector3.new(0.25, scale, scale)
+					ring.CFrame = CFrame.new(entry.Pos) * CFrame.Angles(0, 0, math.rad(90))
+					task.wait(0.05)
+				end
+				ring:Destroy()
+			end
 			for _, entry in ipairs(eggs) do
 				particleBurst(entry.Pos, entry.Rarity.Color, 12, 13)
+				-- Cangkang terbelah dua terbang ke samping.
+				for _, dir in ipairs({ -1, 1 }) do
+					local shell = Instance.new("Part")
+					shell.Name = "EggShellHalf"
+					shell.Shape = Enum.PartType.Ball
+					shell.Size = Vector3.new(0.95, 2.2, 1.7)
+					shell.Color = entry.Egg.Color
+					shell.Material = Enum.Material.SmoothPlastic
+					shell.Anchored = true
+					shell.CanCollide = false
+					shell.CanQuery = false
+					shell.CanTouch = false
+					shell.Parent = Workspace
+					task.spawn(function()
+						for shellStep = 1, 8 do
+							if not shell.Parent then
+								break
+							end
+							local t = shellStep / 8
+							shell.CFrame = CFrame.new(
+								entry.Pos + Vector3.new(dir * t * 2.6, 0.6 - t * t * 1.8, 0)
+							) * CFrame.Angles(0, 0, dir * t * 2.2)
+							shell.Transparency = t * 0.9
+							task.wait(0.05)
+						end
+						shell:Destroy()
+					end)
+				end
 				particleBurst(entry.Pos, Color3.fromRGB(255, 240, 190), 8, 9)
 				entry.Egg:Destroy()
 				for _, decor in ipairs(entry.Decor) do
@@ -4040,6 +4090,7 @@ local function smoothGateTeleport(player, destination, mapName)
 			end
 			ring:Destroy()
 		end
+		notify(player, "", Color3.fromRGB(150, 220, 255), "portal")
 		teleportPlayer(player, destination)
 		if mapName then
 			notify(player, mapName, Color3.fromRGB(150, 255, 200))
@@ -5827,6 +5878,7 @@ local function addPrompt(partName, actionText, objectText, callback)
 		then
 			return
 		end
+		player:SetAttribute("InteractAt", Workspace:GetServerTimeNow())
 		callback(player)
 	end)
 end

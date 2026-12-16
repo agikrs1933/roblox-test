@@ -187,6 +187,9 @@ if _p.exists():
 _god_ids = ROOT / "blender-god-hidup-export" / "mesh_ids_god_hidup.json"
 if _god_ids.exists():
     MESH_IDS.update(json.loads(_god_ids.read_text()))
+_shrine_ids = ROOT / "blender-overhaul053" / "mesh_ids_053.json"
+if _shrine_ids.exists():
+    MESH_IDS.update(json.loads(_shrine_ids.read_text()))
 _god_bounds = ROOT / "blender-god-hidup-export" / "bounds.json"
 if _god_bounds.exists():
     DRAGON39_BOUNDS.update(json.loads(_god_bounds.read_text()))
@@ -229,6 +232,7 @@ MESH_BOUNDS = {
     "minion_elite3": (3.124, 3.831, 2.059), "minion_elite4": (3.256, 4.513, 2.059),
     "minion_elite5": (3.124, 4.646, 2.059), "minion_elite6": (3.309, 3.597, 2.226),
     "stand_pink": (14.2, 14.6, 13.34), "stand_gold": (14.2, 14.59, 13.34),
+    "shrine053": (4.9, 6.04, 5.1078),  # Blender 0.0.53, 2760 tris
     "gate_chain": (41.4, 40.02, 9.161),
 }
 for _k, _v in PROP39_BOUNDS.items():
@@ -2229,7 +2233,15 @@ def overhaul052(ws):
                      "SmoothPlastic", "Cylinder", can_collide=False))
         npc.add(part("HatTop", (1.5, 1.3, 1.5), (nx, 6.5, nz), accent,
                      "SmoothPlastic", "Cylinder", can_collide=False))
+        # 0.0.53 mulut bicara + pipi (dianimasikan klien).
+        npc.add(part("Mouth", (0.55, 0.22, 0.18), (nx, 4.25, nz - 0.92),
+                     (150, 70, 90), "SmoothPlastic", "Ball",
+                     can_collide=False))
         for side, sx in (("Left", -1), ("Right", 1)):
+            npc.add(part(side + "Cheek", (0.42, 0.3, 0.16),
+                         (nx + sx * 0.62, 4.42, nz - 0.88),
+                         (255, 170, 190), "SmoothPlastic", "Ball",
+                         can_collide=False))
             npc.add(part(side + "Arm", (0.8, 2.4, 0.8),
                          (nx + sx * 1.6, 2.6, nz), accent,
                          "SmoothPlastic", "Cylinder", can_collide=False))
@@ -2252,6 +2264,27 @@ def overhaul052(ws):
         ws.add(orb)
 
 
+def overhaul053(ws):
+    """0.0.53: kupu-kupu/kunang tema per map (orbit+kepak klien),
+    tepi plaza, ringan. Gestur/perilaku/VFX lain di klien+server."""
+    themes = [
+        (1, 0, (255, 150, 215)), (2, -200, (170, 230, 255)),
+        (3, -400, (255, 170, 90)), (4, -600, (130, 235, 255)),
+        (5, -800, (255, 225, 130)), (6, -1000, (215, 170, 255)),
+    ]
+    for mid, cz, color in themes:
+        for i, (x, z) in enumerate([(-56, cz + 48), (56, cz + 34),
+                                    (-30, cz + 64), (34, cz + 58)]):
+            ws.add(part(f"OverhaulButterfly{mid}_{i}", (1.4, 0.16, 0.62),
+                        (x, 4.2 + i * 0.7, z), color, "Neon",
+                        can_collide=False, transparency=0.12))
+        # Shrine telur kristal Blender orisinal (2760 tris,
+        # asset Approved) di sudut plaza tiap map.
+        if "shrine053" in MESH_IDS:
+            ws.add(mesh_part(f"CrystalEggShrine{mid}", "shrine053",
+                             62, cz + 52, 11, rot_y=-35, base_y=0))
+
+
 def build_workspace():
     ws = Item("Workspace", "Workspace", [
         p_bool("StreamingEnabled", True),
@@ -2270,7 +2303,7 @@ def build_workspace():
     # 0.0.48: 3 papan menumpuk di spawn -> 1 papan sambutan besar
     # di kiri spawn; misi sudah tampil di HUD atas-kiri.
     ws.children.extend(sign("WelcomeSign", (-24, 3.5, 44),
-                "Hatch A Dragon Simulator\nVersi 0.0.52"))
+                "Hatch A Dragon Simulator\nVersi 0.0.53"))
 
     # Stand telur Map 1 (menu Hatch fisik di map)
     egg_stand(ws, "EggStand", -40, 14, (255, 110, 190), (255, 235, 250),
@@ -2516,6 +2549,7 @@ def build_workspace():
     nature046(ws)  # 0.0.46 pohon/rumput/lantai maksimal per tema
     plaza049(ws)  # 0.0.49 render target plaza Map 1 disetujui pemilik
     overhaul052(ws)  # 0.0.52 total visual overhaul per audit
+    overhaul053(ws)  # 0.0.53 gestur/perilaku/VFX lanjutan
     return ws
 
 
@@ -2588,7 +2622,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.51")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.53")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),
