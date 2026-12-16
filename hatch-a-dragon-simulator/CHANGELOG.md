@@ -18,14 +18,24 @@ jangan anggap isi workspace = isi game live (live = 0.0.34 v61).
 
 ## Terpublish
 
-### 0.0.53 — Roblox v77
+### 0.0.54 — Roblox v79
+Koreksi pemilik: gerakan naga diperlambat (kepakan hover
+2,00->0,85Hz, serang 3,00->1,35Hz, bob/roll/pitch/squash/ekor
+separuh, follow lembut, terbang tunggangan 27->18 stud/dtk) dan
+bug auto-dismount diperbaiki (Seat keluar dari model naga agar
+PivotTo visual klien tidak memutus SeatWeld; SeatPart hilang
+didudukkan ulang, lompat dikunci selama menunggangi, turun hanya
+tombol Turun/teleport/respawn sah). Audit 15/15, publish v79
+PRIVATE. NOT TESTED HP pemilik. Detail `ai-team/patch-0.0.54.md`.
+
+### 0.0.53 — Roblox v78
 MASTER VISUAL OVERHAUL lanjutan: gestur pemain idle/walk/run/
 jump/land/interaksi/hatch/victory, NPC bicara+balon+respon,
 naga berkedip/menoleh/perilaku penasaran-ngantuk-bahagia-
 bermain/perkenalan, egg cracking sequence lengkap, VFX breath/
 wing trail/portal/currency/highlight, environment animation,
-UI polish + sound orisinal, shrine Blender 2760 tris Approved
-di 6 map. Audit 12/12, publish v77 PRIVATE. NOT TESTED HP
+UI polish + sound orisinal, shrine Blender 2684 tris Approved
+di 6 map. Audit 12/12, publish v78 PRIVATE. NOT TESTED HP
 pemilik. Detail `ai-team/patch-0.0.53.md`.
 
 ### 0.0.52 — Roblox v76

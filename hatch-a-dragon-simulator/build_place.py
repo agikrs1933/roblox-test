@@ -232,7 +232,7 @@ MESH_BOUNDS = {
     "minion_elite3": (3.124, 3.831, 2.059), "minion_elite4": (3.256, 4.513, 2.059),
     "minion_elite5": (3.124, 4.646, 2.059), "minion_elite6": (3.309, 3.597, 2.226),
     "stand_pink": (14.2, 14.6, 13.34), "stand_gold": (14.2, 14.59, 13.34),
-    "shrine053": (4.9, 6.04, 5.1078),  # Blender 0.0.53, 2760 tris
+    "shrine053": (4.9155, 6.04, 5.1078),  # Blender 0.0.53, 2684 tris
     "gate_chain": (41.4, 40.02, 9.161),
 }
 for _k, _v in PROP39_BOUNDS.items():
@@ -2278,7 +2278,7 @@ def overhaul053(ws):
             ws.add(part(f"OverhaulButterfly{mid}_{i}", (1.4, 0.16, 0.62),
                         (x, 4.2 + i * 0.7, z), color, "Neon",
                         can_collide=False, transparency=0.12))
-        # Shrine telur kristal Blender orisinal (2760 tris,
+        # Shrine telur kristal Blender orisinal (2684 tris,
         # asset Approved) di sudut plaza tiap map.
         if "shrine053" in MESH_IDS:
             ws.add(mesh_part(f"CrystalEggShrine{mid}", "shrine053",
@@ -2303,7 +2303,7 @@ def build_workspace():
     # 0.0.48: 3 papan menumpuk di spawn -> 1 papan sambutan besar
     # di kiri spawn; misi sudah tampil di HUD atas-kiri.
     ws.children.extend(sign("WelcomeSign", (-24, 3.5, 44),
-                "Hatch A Dragon Simulator\nVersi 0.0.53"))
+                "Hatch A Dragon Simulator\nVersi 0.0.54"))
 
     # Stand telur Map 1 (menu Hatch fisik di map)
     egg_stand(ws, "EggStand", -40, 14, (255, 110, 190), (255, 235, 250),
@@ -2622,7 +2622,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.53")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.54")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),

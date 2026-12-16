@@ -1640,8 +1640,8 @@ rideStroke.Color = Color3.fromRGB(255, 232, 150)
 rideStroke.Thickness = 2.5
 rideStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 rideStroke.Parent = rideButton
-guardClick(rideButton, 0.6, function()
-	rideRemote:FireServer()
+guardClick(rideButton, 0.9, function()
+	rideRemote:FireServer("Toggle") -- 0.0.54 eksplisit naik/turun
 end)
 local function refreshRideButton()
 	local riding = player:GetAttribute("RidingGodExclusive") == true

@@ -2028,6 +2028,17 @@ local function clearRide(player, placeBeside)
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if humanoid then
 		humanoid.Sit = false
+		-- 0.0.54: pulihkan kontrol lompat/putar yang dikunci
+		-- selama menunggangi (anti auto-dismount tombol lompat).
+		if state.JumpPower ~= nil then
+			humanoid.JumpPower = state.JumpPower
+		end
+		if state.JumpHeight ~= nil then
+			humanoid.JumpHeight = state.JumpHeight
+		end
+		if state.AutoRotate ~= nil then
+			humanoid.AutoRotate = state.AutoRotate
+		end
 	end
 	if placeBeside and root and state.Model and state.Model.Parent then
 		local pivot = state.Model:GetPivot()
@@ -2125,7 +2136,12 @@ local function toggleRideGodExclusive(player)
 	seat.Massless = true
 	seat:SetAttribute("NoSaddle", true)
 	seat.CFrame = CFrame.new(start + Vector3.new(0, seatOffsetY, 0)) * CFrame.Angles(0, yaw, 0)
-	seat.Parent = model
+	-- 0.0.54 AKAR BUG auto-dismount: Seat TIDAK lagi anak model
+	-- naga. AnimClient PivotTo model tiap frame (bob/roll lokal)
+	-- ikut menggeser Seat anak model menjauhi avatar di klien,
+	-- SeatWeld putus, SeatPart hilang, server menganggap turun.
+	-- Seat di Workspace hanya digerakkan server mengikuti punggung.
+	seat.Parent = Workspace
 	rideState[player] = {
 		DragonId = dragon.Id,
 		Model = model,
@@ -2137,8 +2153,20 @@ local function toggleRideGodExclusive(player)
 		SeatOffsetY = seatOffsetY,
 		SeatBack = seatBack,
 		StartedAt = os.clock(),
+		LastSitAt = os.clock(),
+		JumpPower = humanoid.JumpPower,
+		JumpHeight = humanoid.JumpHeight,
+		AutoRotate = humanoid.AutoRotate,
 	}
 	player:SetAttribute("RidingGodExclusive", true)
+	-- Kunci lompat selama menunggangi: di HP tombol lompat dekat
+	-- analog/tombol Turun dan lompat = lepas Seat di Roblox.
+	-- Turun hanya lewat tombol Turun (atau teleport/respawn sah).
+	humanoid.JumpPower = 0
+	humanoid.JumpHeight = 0
+	humanoid.AutoRotate = false
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
 	humanoid:Sit(seat)
 	notify(
 		player,
@@ -2154,14 +2182,16 @@ local function updateRideTarget(player, model, deltaTime, now)
 	end
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if
-		not humanoid
-		or humanoid.Health <= 0
-		or model:GetAttribute("Fainted") == true
-		or (now - state.StartedAt > 0.6 and humanoid.SeatPart ~= state.Seat)
-	then
+	if not humanoid or humanoid.Health <= 0 or model:GetAttribute("Fainted") == true then
 		clearRide(player, false)
 		return nil
+	end
+	-- 0.0.54: SeatPart hilang sesaat BUKAN perintah turun.
+	-- Dudukkan ulang (throttle) dan tetap menunggangi sampai
+	-- tombol Turun ditekan / teleport / respawn sah.
+	if humanoid.SeatPart ~= state.Seat and now - (state.LastSitAt or 0) > 0.35 then
+		state.LastSitAt = now
+		humanoid:Sit(state.Seat)
 	end
 	local move = humanoid.MoveDirection
 	if state.InputDirection and now - (state.InputAt or 0) < 0.35 then
@@ -2171,15 +2201,15 @@ local function updateRideTarget(player, model, deltaTime, now)
 	local desired = Vector3.zero
 	if move.Magnitude > 0.08 then
 		move = move.Unit
-		desired = move * 27
+		desired = move * 18 -- 0.0.54 terbang tunggangan lebih pelan natural
 		local targetYaw = math.atan2(-move.X, -move.Z)
 		local diff = (targetYaw - state.Yaw + math.pi) % (math.pi * 2) - math.pi
-		state.Yaw += diff * (1 - math.exp(-deltaTime * 7))
+		state.Yaw += diff * (1 - math.exp(-deltaTime * 4.5))
 		state.TurnRate = diff
 	else
 		state.TurnRate = 0
 	end
-	state.Velocity = state.Velocity:Lerp(desired, 1 - math.exp(-deltaTime * 5))
+	state.Velocity = state.Velocity:Lerp(desired, 1 - math.exp(-deltaTime * 3.2))
 	local nextPosition = state.Position + state.Velocity * deltaTime
 	nextPosition = Vector3.new(
 		math.clamp(nextPosition.X, state.Bounds.MinX, state.Bounds.MaxX),
@@ -2189,13 +2219,13 @@ local function updateRideTarget(player, model, deltaTime, now)
 	local groundY = rideGroundY(player, model, state.Seat, nextPosition)
 	nextPosition = Vector3.new(
 		nextPosition.X,
-		nextPosition.Y + (groundY - nextPosition.Y) * (1 - math.exp(-deltaTime * 5)),
+		nextPosition.Y + (groundY - nextPosition.Y) * (1 - math.exp(-deltaTime * 3.2)),
 		nextPosition.Z
 	)
 	state.Position = nextPosition
-	local speedRatio = math.clamp(state.Velocity.Magnitude / 27, 0, 1)
-	local bob = math.sin(now * 12.57) * 0.28
-	local pitch = -0.08 - speedRatio * 0.16 + math.sin(now * 11) * 0.05
+	local speedRatio = math.clamp(state.Velocity.Magnitude / 18, 0, 1)
+	local bob = math.sin(now * 5.34) * 0.18 -- 0.0.54 bob 0,85Hz
+	local pitch = -0.06 - speedRatio * 0.12 + math.sin(now * 4.8) * 0.025
 	local roll = math.clamp(-(state.TurnRate or 0) * 0.35, -0.38, 0.38)
 	return CFrame.new(nextPosition + Vector3.new(0, bob, 0))
 		* CFrame.Angles(0, state.Yaw, 0)
@@ -2401,7 +2431,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 						-- jalan lewat strike/biteOpen di bawah.
 						target = rideTarget
 						if attacking then
-							strike = math.max(0, math.sin(now * 7.2 + index * 1.7)) * 0.55
+							strike = math.max(0, math.sin(now * 4.6 + index * 1.7)) * 0.5
 							biteOpen = strike
 						end
 					elseif attacking then
@@ -2411,7 +2441,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 						-- jauh, kepala menunduk). Bukan orbit maju-mundur.
 						local angle = (index - 1) * (math.pi * 2 / math.max(1, #models)) -- 0.0.28 slot aktual
 						local center = attack.Object.Position + Vector3.new(0, 1.2, 0)
-						local cycle = (os.clock() * 1.15 + index * 0.37) % 1
+						local cycle = (os.clock() * 0.72 + index * 0.37) % 1 -- 0.0.54 siklus serang lebih pelan
 						local bite = index % 2 == 1
 						local radius, height
 						if bite then
@@ -2435,8 +2465,8 @@ RunService.Heartbeat:Connect(function(deltaTime)
 							end
 						else -- semburan: hover stabil, denyut kepala
 							radius = 5.8
-							height = 3.0 + math.sin(os.clock() * 7 + index) * 0.25
-							strike = math.max(0, math.sin(os.clock() * 7.2 + index * 1.7)) * 0.55
+							height = 3.0 + math.sin(os.clock() * 4.4 + index) * 0.18
+							strike = math.max(0, math.sin(os.clock() * 4.6 + index * 1.7)) * 0.5
 							biteOpen = strike
 						end
 						local pos = center
@@ -2449,7 +2479,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					else
 						local offset = FOLLOW_OFFSETS[index] or Vector3.new(0, 2.5, 4 + index)
 						-- Badan naik-turun mengikuti kepakan 2,5Hz.
-						local ownBob = math.sin(now * 12.57 + index * 1.4) * 0.40 -- 0.0.35 bob server + bob klien sefase = total ~0,75 stud -- 0.0.25 bob 2Hz amp 0,4 (Antigravity)
+						local ownBob = math.sin(now * 5.34 + index * 1.4) * 0.18 -- 0.0.54 bob server 0,85Hz amp 0,18 (klien +0,22)
 						local targetPosition = (root.CFrame * CFrame.new(
 							offset.X,
 							offset.Y + ownBob,
@@ -2466,20 +2496,20 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					local bank = math.clamp(-yawRate * 0.55, -0.45, 0.45)
 					local roll = rideTarget and 0
 						or bank
-							+ math.sin(now * 11.0 + index * 1.4 - 0.6) * 0.32 -- 0.0.30 roll besar
+							+ math.sin(now * 5.34 + index * 1.4 - 0.6) * 0.16 -- 0.0.54 roll pelan
 							+ strike * 0.45 * (index % 2 == 0 and 1 or -1)
 					-- 0.0.25 pitch dibatasi +-15 derajat (0,26 rad)
 					-- agar tidak terbalik; strike maks 0,45.
 					local pitch = rideTarget and 0
 						or fainted and 0.85
 						or math.clamp(
-							math.sin(now * 11.0 + index * 1.4 - 0.9) * 0.30 + strike * 0.40,
+							math.sin(now * 5.34 + index * 1.4 - 0.9) * 0.15 + strike * 0.35,
 							-0.42,
 							0.55
 						) -- 0.0.30 pitch besar
 					-- 0.0.20: yaw mesh + goyangan kepala hidup;
 					-- wajah ke arah gerak/target, bukan punggung.
-					local sway = rideTarget and 0 or math.sin(now * 2.2 + index * 2.0) * 0.14 -- 0.0.29 kepala menoleh, dot>=0,99
+					local sway = rideTarget and 0 or math.sin(now * 1.5 + index * 2.0) * 0.10 -- 0.0.29 kepala menoleh, dot>=0,99
 					target = target
 						* CFrame.Angles(0, (model:GetAttribute("MeshYaw") or 0) - sway, 0)
 						* CFrame.Angles(-pitch, 0, -roll)
@@ -2495,7 +2525,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 						updateDragonHpBar(model)
 					end
 					local alpha = rideTarget and 1
-						or 1 - math.exp(-deltaTime * (attacking and 20 or 16)) -- 0.0.30 lerp cepat, amplitudo utuh
+						or 1 - math.exp(-deltaTime * (attacking and 10 or 7)) -- 0.0.54 follow lembut tidak menyentak
 					model:PivotTo(model:GetPivot():Lerp(target, alpha))
 					if rideTarget and rideState[player] and rideState[player].Model == model then
 						local state = rideState[player]
@@ -2516,7 +2546,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 							base = bodyPart.Size
 							bodyPart:SetAttribute("BaseSize", base)
 						end
-						local squash = 1 + math.sin(now * 11.0 + index * 1.4) * 0.16 - strike * 0.16 -- 0.0.30 squash jelas
+						local squash = 1 + math.sin(now * 5.34 + index * 1.4) * 0.07 - strike * 0.10 -- 0.0.54 squash halus
 						bodyPart.Size = Vector3.new(
 							base.X * (2 - squash) ^ 0.5,
 							base.Y * squash,
@@ -2526,7 +2556,8 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					-- Kepakan sayap: putar sayap mengelilingi badan.
 					-- Kepakan penuh 2,5Hz (serang lebih cepat),
 					-- amplitudo besar agar terbang terasa sungguhan.
-					local flap = math.sin(now * (attacking and 18.85 or 12.57) + index * 1.4) * 1.45 -- 0.0.35 kepakan +-83 derajat
+					local flap = math.sin(now * (attacking and 8.48 or 5.34) + index * 1.4)
+						* (attacking and 1.15 or 1.05) -- 0.0.54 kepakan 0,85Hz, serang 1,35Hz
 					local pivot = model:GetPivot()
 					local wings = wingCache[model]
 					if not wings then
@@ -2591,8 +2622,8 @@ RunService.Heartbeat:Connect(function(deltaTime)
 							pivot,
 							tail,
 							CFrame.Angles(
-								math.sin(now * 7.5 - 1.1 + index * 1.4) * 0.22,
-								math.sin(now * 7.5 + index * 1.4) * 0.38,
+								math.sin(now * 3.8 - 1.1 + index * 1.4) * 0.22,
+								math.sin(now * 3.8 + index * 1.4) * 0.38,
 								0
 							)
 						)
@@ -2604,13 +2635,13 @@ RunService.Heartbeat:Connect(function(deltaTime)
 								pivot,
 								seg,
 								CFrame.Angles(
-									math.sin(now * 7.5 - i * 1.1 + index * 1.4) * 0.18 * i,
-									math.sin(now * 7.5 - i * 1.1 + index * 1.4) * 0.30 * i,
+									math.sin(now * 3.8 - i * 1.1 + index * 1.4) * 0.18 * i,
+									math.sin(now * 3.8 - i * 1.1 + index * 1.4) * 0.30 * i,
 									0
 								)
 							)
 						elseif seg then
-							local wave = math.sin(now * 7.5 - i * 1.1 + index * 1.4) * 0.35 * i
+							local wave = math.sin(now * 3.8 - i * 1.1 + index * 1.4) * 0.35 * i
 							local tb = ({
 								{ 0.31, -1.28, 0.76 },
 								{ 0.90, -1.50, 0.65 },
@@ -2619,7 +2650,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 							seg.CFrame = pivot
 								* CFrame.new(
 									(tb[1] + wave) * ds2,
-									(tb[2] + math.sin(now * 15.7 + index * 1.4 - i * 0.5) * 0.12)
+									(tb[2] + math.sin(now * 8.0 + index * 1.4 - i * 0.5) * 0.12)
 										* ds2,
 									tb[3] * ds2
 								)
@@ -4434,7 +4465,12 @@ rideRemote.OnServerEvent:Connect(function(player, action, direction)
 		end
 		return
 	end
-	if debounced(player, 0.6, "rideGodExclusive") then
+	-- 0.0.54 hanya aksi Toggle eksplisit yang naik/turun;
+	-- paket lain tidak boleh memicu auto-dismount.
+	if action ~= nil and action ~= "Toggle" then
+		return
+	end
+	if debounced(player, 0.9, "rideGodExclusive") then
 		return
 	end
 	toggleRideGodExclusive(player)

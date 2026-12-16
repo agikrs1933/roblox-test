@@ -21,9 +21,10 @@ local dragonsRoot = Workspace:WaitForChild("PlayerDragons", 30)
 local minionsFolder = Workspace:WaitForChild("Minions", 30)
 
 -- Parameter final 0.0.35 (dilaporkan ke pemilik):
--- kepakan 2 Hz amplitudo 1,35 rad (77 deg), serang 3 Hz 1,5 rad;
+-- 0.0.54 kepakan hover 0,85Hz amp 1,05 rad, gerak 1,05Hz,
+-- serang 1,35Hz amp 1,15 rad (pemilik: gerakan terlalu cepat);
 -- glide kecepatan >15: amplitudo x0,18 + dihedral 0,55 rad;
--- bob badan 0,35 stud sefase kepakan (+0,40 dari server);
+-- bob badan 0,22 stud sefase kepakan (+0,18 dari server);
 -- banking maks 0,7 rad dari laju belok; pitch maks ~0,4 rad.
 local dragonState = {} -- [Model] = {Pos, Heading, Bank, Amp, Phase}
 -- 0.0.52 personality per rarity: freq/amp kepakan, sway kepala,
@@ -128,7 +129,7 @@ local function animateDragon(model, index, now, dt)
 	if attackState == "Bite" then
 		-- Siklus gigit: ancang rahang membuka, snap meluncur
 		-- maju + rahang menutup, lalu mundur.
-		local cycle = (attackAge * 1.15 + index * 0.37) % 1
+		local cycle = (attackAge * 0.72 + index * 0.37) % 1
 		if cycle < 0.45 then
 			jawOpen = cycle / 0.45
 			biteLunge = -0.35 * jawOpen
@@ -142,7 +143,7 @@ local function animateDragon(model, index, now, dt)
 			biteLunge = 1.75 * (1 - t)
 		end
 	elseif attackState == "Breath" then
-		breathPulse = math.max(0, math.sin(attackAge * 7.2 + index * 1.7))
+		breathPulse = math.max(0, math.sin(attackAge * 4.6 + index * 1.7))
 		jawOpen = 0.55 + breathPulse * 0.45
 	end
 	if attackState ~= "Idle" and (attackAge + index * 0.9) % 2.8 < 0.55 then
@@ -201,10 +202,10 @@ local function animateDragon(model, index, now, dt)
 		end
 		st.Heading = heading
 	end
-	st.Bank += (bankTarget - st.Bank) * math.min(1, dt * 7)
+	st.Bank += (bankTarget - st.Bank) * math.min(1, dt * 4)
 	-- Meluncur menyerang: cepat = sayap terbentang glide;
 	-- sedang = kepakan lebih cepat/kuat; diam = kepakan hover.
-	local glide = speed > 15
+	local glide = speed > 13
 	local pers = personalityOf(model)
 	-- 0.0.53 perilaku idle + gesture perkenalan setelah hatch.
 	if attackState == "Idle" and speed < 3.5 and now > st.BehaviorUntil then
@@ -216,53 +217,55 @@ local function animateDragon(model, index, now, dt)
 	local behavior = st.Behavior
 	local introAge = now - st.BornAt
 	local celebrateAt = player:GetAttribute("HatchCelebrateAt") or -9
-	local intro = (now - celebrateAt < 3 and introAge < 1.3)
-			and math.sin(math.min(1, introAge / 1.3) * math.pi)
+	local intro = (now - celebrateAt < 3 and introAge < 2.2)
+			and math.sin(math.min(1, introAge / 2.2) * math.pi)
 		or 0
-	local freq = (glide and 12.57 or (speed > 8 and 18.85 or 12.57)) * pers.Freq
-	local ampTarget = (glide and 0.18 or (speed > 8 and 1.5 or 1.35)) * pers.Amp
+	local freq = (
+		glide and 5.34 or (attackState ~= "Idle" and 8.48 or (speed > 8 and 6.60 or 5.34))
+	) * pers.Freq -- 0.0.54 hover 0,85Hz, ikut jalan 1,05Hz, serang 1,35Hz
+	local ampTarget = (glide and 0.18 or (attackState ~= "Idle" and 1.15 or 1.05)) * pers.Amp
 	if behavior == "Sleepy" then
 		freq *= 0.45
 		ampTarget *= 0.35
 	elseif behavior == "Happy" then
-		freq *= 1.35
+		freq *= 1.18
 		ampTarget *= 1.1
 	elseif behavior == "Play" then
-		freq *= 1.2
+		freq *= 1.1
 	end
-	st.Amp += (ampTarget - st.Amp) * math.min(1, dt * 5)
+	st.Amp += (ampTarget - st.Amp) * math.min(1, dt * 3.5)
 	st.Phase += freq * dt
 	local phase = st.Phase
 	local flap = math.sin(phase) * st.Amp * (1 + gust * 0.45)
 		+ (glide and 0.55 or 0) -- dihedral saat glide
 		+ gust * 0.35 -- kibasan: sayap menyapu ke bawah
 	-- Badan naik-turun sefase kepakan + pitch naik/turun/meluncur.
-	local bob = math.sin(phase) * 0.35 * math.min(1, st.Amp)
+	local bob = math.sin(phase) * 0.22 * math.min(1, st.Amp)
 	if behavior == "Happy" then
-		bob += math.abs(math.sin(now * 6 + index)) * 0.45
+		bob += math.abs(math.sin(now * 3.6 + index)) * 0.28
 	elseif behavior == "Sleepy" then
 		bob -= 0.35
 	end
-	bob += intro * 1.1
+	bob += intro * 0.7
 	local pitch = math.clamp(vel.Y * 0.04, -0.35, 0.35)
-		+ math.sin(phase - 0.9) * 0.12 * math.min(1, st.Amp)
+		+ math.sin(phase - 0.9) * 0.07 * math.min(1, st.Amp)
 		- (glide and 0.22 or 0) -- menunduk meluncur menyerang
-	local sway = math.sin(now * 2.2 + index * 2.0) * pers.Sway
+	local sway = math.sin(now * 1.5 + index * 2.0) * pers.Sway
 	-- Menoleh penasaran / miring kepala / roll bermain / spin intro.
 	local headYaw, headTilt, playRoll = sway, 0, 0
 	if behavior == "Curious" then
-		headYaw += math.sin(now * 1.4 + index * 2.7) * 0.55
-		headTilt = math.sin(now * 2.8 + index) * 0.28
+		headYaw += math.sin(now * 0.9 + index * 2.7) * 0.42
+		headTilt = math.sin(now * 1.7 + index) * 0.20
 	elseif behavior == "Sleepy" then
 		headTilt = 0.22 + math.sin(now * 1.1 + index) * 0.08
 	elseif behavior == "Play" then
-		playRoll = math.sin(now * 3.4 + index * 1.9) * 0.55
+		playRoll = math.sin(now * 2.1 + index * 1.9) * 0.38
 	end
 	local pivot = CFrame.new(
 		serverPivot.Position + Vector3.new(0, bob, 0) + serverPivot.LookVector * biteLunge
 	) * (serverPivot - serverPivot.Position) * CFrame.Angles(
 		pitch - gust * 0.18 + headTilt * 0.4,
-		headYaw + intro * math.pi * 2 * math.min(1, introAge / 1.3),
+		headYaw + intro * math.pi * 2 * math.min(1, introAge / 2.2),
 		st.Bank + gust * 0.22 + headTilt + playRoll
 	)
 	model:PivotTo(pivot)
@@ -291,8 +294,8 @@ local function animateDragon(model, index, now, dt)
 			pivot,
 			tail,
 			CFrame.Angles(
-				math.sin(now * 7.5 - 1.1 + index * 1.4) * 0.22,
-				math.sin(now * 7.5 + index * 1.4) * 0.38,
+				math.sin(now * 3.8 - 1.1 + index * 1.4) * 0.22,
+				math.sin(now * 3.8 + index * 1.4) * 0.38,
 				0
 			)
 		)
@@ -305,18 +308,18 @@ local function animateDragon(model, index, now, dt)
 				pivot,
 				seg,
 				CFrame.Angles(
-					math.sin(now * 7.5 - i * 1.1 + index * 1.4) * 0.18 * i,
-					math.sin(now * 7.5 - i * 1.1 + index * 1.4) * 0.30 * i,
+					math.sin(now * 3.8 - i * 1.1 + index * 1.4) * 0.18 * i,
+					math.sin(now * 3.8 - i * 1.1 + index * 1.4) * 0.30 * i,
 					0
 				)
 			)
 		elseif seg then
-			local wave = math.sin(now * 7.5 - i * 1.1 + index * 1.4) * 0.35 * i
+			local wave = math.sin(now * 3.8 - i * 1.1 + index * 1.4) * 0.35 * i
 			local tb = ({ { 0.31, -1.28, 0.76 }, { 0.90, -1.50, 0.65 }, { 1.21, -1.13, 0.12 } })[i]
 			seg.CFrame = pivot
 				* CFrame.new(
 					(tb[1] + wave) * ds,
-					(tb[2] + math.sin(now * 15.7 + index * 1.4 - i * 0.5) * 0.14) * ds,
+					(tb[2] + math.sin(now * 8.0 + index * 1.4 - i * 0.5) * 0.14) * ds,
 					tb[3] * ds
 				)
 		end
