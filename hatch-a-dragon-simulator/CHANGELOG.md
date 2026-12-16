@@ -18,6 +18,15 @@ jangan anggap isi workspace = isi game live (live = 0.0.34 v61).
 
 ## Terpublish
 
+### 0.0.49 — Roblox v73
+Render target plaza Map 1 (disetujui pemilik) dipasang: checker
+ungu-krem bingkai teal, chevron emas jalur, bola emas gerbang,
+pelangi raksasa belakang farming, bukit tengah, awan, bola cyan
+Rebirth (+99 part, 5.339 item). Popup menu kanan Naga/Telur/Toko/
+Skill/Rebirth solid gelap transparansi 0, isi ZIndex di atas panel,
+teks putih stroke gelap. VERIFIED build/audit, publish v73 PRIVATE.
+NOT TESTED HP pemilik. Detail `ai-team/patch-0.0.49.md`.
+
 ### 0.0.48 — Roblox v72
 Plaza Map 1 lebih Pet Simulator: papan tanda in-world diperbesar
 7,2x2,0 stud terbaca, lantai checker diperdalam krem/pink pekat,

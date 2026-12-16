@@ -70,11 +70,17 @@ end
 -- teks panjang harus wrap, bukan terpotong/mengecil tak terbaca.
 notifyLabel.TextWrapped = true
 notifyLabel.ZIndex = 20
+-- 0.0.49 popup solid: latar gelap penuh, teks putih stroke gelap.
+notifyLabel.BackgroundColor3 = Color3.fromRGB(30, 34, 70)
+notifyLabel.BackgroundTransparency = 0
+notifyLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+notifyLabel.TextStrokeColor3 = Color3.fromRGB(15, 15, 35)
+notifyLabel.TextStrokeTransparency = 0
 missionLabel.TextWrapped = true
 reveal.ZIndex = 20
 local versionLabel = topBar:FindFirstChild("VersionLabel")
 if versionLabel then
-	versionLabel.Text = "v0.0.48"
+	versionLabel.Text = "v0.0.49"
 end
 
 -- 0.0.19 indikator session lock: hijau = data terkunci aman di
@@ -484,8 +490,8 @@ local shopPanel = Instance.new("Frame")
 shopPanel.Name = "ShopPanel"
 shopPanel.Size = UDim2.new(0, 238, 0, 282)
 shopPanel.Position = UDim2.new(1, -384, 1, -332)
-shopPanel.BackgroundColor3 = Color3.fromRGB(74, 84, 140)
-shopPanel.BackgroundTransparency = 0.02
+shopPanel.BackgroundColor3 = Color3.fromRGB(30, 34, 70)
+shopPanel.BackgroundTransparency = 0 -- 0.0.49 solid
 shopPanel.Visible = false
 shopPanel.ZIndex = 15
 shopPanel.Parent = gui
@@ -515,7 +521,7 @@ for index, item in ipairs(shopItems) do
 	local button = Instance.new("TextButton")
 	button.Size = UDim2.new(1, -12, 0, 54)
 	button.Position = UDim2.new(0, 6, 0, (index - 1) * 60)
-	button.BackgroundColor3 = Color3.fromRGB(90, 100, 190)
+	button.BackgroundColor3 = Color3.fromRGB(64, 76, 170)
 	button.TextColor3 = Color3.fromRGB(255, 255, 255)
 	button.Font = Enum.Font.GothamBold
 	button.TextSize = 16
@@ -590,8 +596,8 @@ local skillPanel = Instance.new("Frame")
 skillPanel.Name = "SkillPanel"
 skillPanel.Size = UDim2.new(0, 254, 0, 352)
 skillPanel.Position = UDim2.new(1, -400, 1, -402)
-skillPanel.BackgroundColor3 = Color3.fromRGB(64, 96, 140)
-skillPanel.BackgroundTransparency = 0.02
+skillPanel.BackgroundColor3 = Color3.fromRGB(30, 34, 70)
+skillPanel.BackgroundTransparency = 0 -- 0.0.49 solid
 skillPanel.Visible = false
 skillPanel.ZIndex = 15
 skillPanel.Parent = gui
@@ -625,7 +631,7 @@ for index, skill in ipairs(Config.SkillTree) do
 	button.Name = "Skill_" .. skill.Id
 	button.Size = UDim2.new(1, -12, 0, 66)
 	button.Position = UDim2.new(0, 6, 0, (index - 1) * 71)
-	button.BackgroundColor3 = Color3.fromRGB(62, 110, 170)
+	button.BackgroundColor3 = Color3.fromRGB(44, 92, 158)
 	button.TextColor3 = Color3.fromRGB(255, 255, 255)
 	button.Font = Enum.Font.GothamBold
 	button.TextSize = 16
@@ -676,8 +682,8 @@ local function refreshSkills()
 				or "  |  MAKS"
 			)
 		button.BackgroundColor3 = cost
-				and (points >= cost and Color3.fromRGB(46, 150, 110) or Color3.fromRGB(62, 110, 170))
-			or Color3.fromRGB(120, 100, 40)
+				and (points >= cost and Color3.fromRGB(30, 132, 92) or Color3.fromRGB(44, 92, 158))
+			or Color3.fromRGB(150, 112, 28)
 		table.insert(totals, skill.Name .. " +" .. math.floor(bonus * 100 + 0.5) .. "%")
 	end
 	totalsLabel.Text = "Total: " .. table.concat(totals, " · ")
@@ -743,8 +749,8 @@ local function sidePanel(name, height)
 	panel.Name = name
 	panel.Size = UDim2.new(0, 254, 0, height)
 	panel.Position = UDim2.new(1, -400, 0.5, -height / 2)
-	panel.BackgroundColor3 = Color3.fromRGB(74, 84, 140)
-	panel.BackgroundTransparency = 0.02
+	panel.BackgroundColor3 = Color3.fromRGB(30, 34, 70)
+	panel.BackgroundTransparency = 0 -- 0.0.49 solid
 	panel.Visible = false
 	panel.ZIndex = 15 -- 0.0.35: panel di atas kolom tombol kanan
 	panel.Parent = gui
@@ -985,11 +991,11 @@ refreshEggs = function()
 	for index, option in ipairs(Config.HatchCountOptions) do
 		local button = countButtons[index]
 		if not option.Unlocked then
-			button.BackgroundColor3 = Color3.fromRGB(130, 138, 175)
+			button.BackgroundColor3 = Color3.fromRGB(92, 100, 140)
 		elseif option.Count == selectedHatchCount then
 			button.BackgroundColor3 = Color3.fromRGB(35, 185, 235)
 		else
-			button.BackgroundColor3 = Color3.fromRGB(90, 100, 190)
+			button.BackgroundColor3 = Color3.fromRGB(64, 76, 170)
 		end
 	end
 	local unlocked = {}
@@ -1002,8 +1008,8 @@ refreshEggs = function()
 		local button = eggButtons[map.Id]
 		local goldButton = goldEggButtons[map.Id]
 		if unlocked[map.Id] then
-			button.BackgroundColor3 = gold.Value >= cost and Color3.fromRGB(235, 130, 195)
-				or Color3.fromRGB(190, 130, 175)
+			button.BackgroundColor3 = gold.Value >= cost and Color3.fromRGB(205, 70, 160)
+				or Color3.fromRGB(160, 92, 148)
 			button.Text = "🥚 Map "
 				.. map.Id
 				.. " "
@@ -1013,8 +1019,8 @@ refreshEggs = function()
 				.. "\n"
 				.. formatNumber(cost)
 				.. " Gold"
-			goldButton.BackgroundColor3 = gold.Value >= goldCost and Color3.fromRGB(245, 185, 55)
-				or Color3.fromRGB(195, 160, 95)
+			goldButton.BackgroundColor3 = gold.Value >= goldCost and Color3.fromRGB(198, 138, 18)
+				or Color3.fromRGB(160, 124, 66)
 			goldButton.Text = "♛ Telur GOLD Map "
 				.. map.Id
 				.. " x"
@@ -1023,7 +1029,7 @@ refreshEggs = function()
 				.. formatNumber(goldCost)
 				.. " Gold · naga emas x1,5-1,7"
 		else
-			button.BackgroundColor3 = Color3.fromRGB(130, 138, 175)
+			button.BackgroundColor3 = Color3.fromRGB(92, 100, 140)
 			button.Text = "🔒 Map "
 				.. map.Id
 				.. " "
@@ -1031,7 +1037,7 @@ refreshEggs = function()
 				.. "\nBuka map dulu · telur "
 				.. formatNumber(cost)
 				.. " Gold"
-			goldButton.BackgroundColor3 = Color3.fromRGB(130, 138, 175)
+			goldButton.BackgroundColor3 = Color3.fromRGB(92, 100, 140)
 			goldButton.Text = "🔒 Telur GOLD Map "
 				.. map.Id
 				.. "\nBuka map dulu · "
@@ -1107,6 +1113,7 @@ for _, panel in ipairs(allPanels) do
 	local panelStroke = Instance.new("UIStroke")
 	panelStroke.Color = Color3.fromRGB(255, 255, 255)
 	panelStroke.Thickness = 3
+	panelStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	panelStroke.Parent = panel
 	for _, child in ipairs(panel:GetChildren()) do
 		if child:IsA("TextLabel") and child.Position.Y.Offset == 0 then
@@ -1141,12 +1148,36 @@ end
 -- 0.0.40 keterbacaan panel: semua teks di panel putih kontras
 -- stroke gelap penuh, minimal 16px (panel blank hitam di HP).
 for _, panel in ipairs(allPanels) do
+	-- 0.0.49: popup menu kanan SOLID. Pemilik: label tombol sudah
+	-- terbaca, tetapi popup saat diklik masih transparan dan tidak
+	-- terbaca. Panel dipaksa latar gelap penuh (transparansi 0),
+	-- semua isi ZIndex di atas badan panel, tombol isi solid,
+	-- teks putih stroke gelap penuh. Berlaku Naga/Telur/Toko/
+	-- Skill; Rebirth memakai notifyLabel solid di atas.
+	panel.BackgroundColor3 = Color3.fromRGB(30, 34, 70)
+	panel.BackgroundTransparency = 0
+	panel.ZIndex = 30
 	for _, d in ipairs(panel:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 35
+		end
+		if d:IsA("ScrollingFrame") then
+			d.BackgroundColor3 = Color3.fromRGB(38, 44, 88)
+			d.BackgroundTransparency = 0
+			d.ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255)
+			d.ZIndex = 32
+		end
+		if d:IsA("TextButton") then
+			d.BackgroundTransparency = 0
+		end
 		if d:IsA("TextLabel") or d:IsA("TextButton") then
 			d.TextColor3 = Color3.fromRGB(255, 255, 255)
-			d.TextStrokeColor3 = Color3.fromRGB(20, 20, 40)
+			d.TextStrokeColor3 = Color3.fromRGB(15, 15, 35)
 			d.TextStrokeTransparency = 0
 			if d.TextSize < 16 then d.TextSize = 16 end
+		end
+		if d.Name == "CloseButton" then
+			d.ZIndex = 40
 		end
 	end
 end
@@ -1193,7 +1224,7 @@ local function fitToScreen()
 		panel.AnchorPoint = Vector2.new(1, 0.5)
 		panel.Size = UDim2.new(0, panelWidth, 0, height)
 		panel.Position = UDim2.new(1, -(buttonW + 16), 0.5, 0)
-		panel.ZIndex = 15
+		panel.ZIndex = 30 -- 0.0.49 di atas tombol, isi 32-40
 	end
 	-- Bar atas + misi tidak saling menimpa di layar sempit.
 	fitScale(topBar).Scale = math.clamp((viewport.X - 212) / 346, 0.55, 1)

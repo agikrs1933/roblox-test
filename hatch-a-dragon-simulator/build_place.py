@@ -1922,12 +1922,12 @@ def rebuild034(ws):
     # Plaza checker krem-pink berpinggiran putih (spawn area).
     for ix in range(-5, 6):
         for iz in range(1, 7):  # 0.0.44 plaza mulai z=19, di luar pagar z=10
-            color = (255, 214, 150) if (ix + iz) % 2 == 0 else (244, 140, 195)  # 0.0.48 lebih pekat, tidak pucat
+            color = (242, 226, 188) if (ix + iz) % 2 == 0 else (199, 132, 224)  # 0.0.49 checker ungu-krem render target
             ws.add(part(f"R34Tile{ix}_{iz}", (11, 0.3, 11),
                         (ix * 11, 0.55, iz * 11 + 8), color,
                         "SmoothPlastic", can_collide=False))
     ws.add(part("R34PlazaRim", (128, 0.4, 76), (0, 0.32, 50),
-                (95, 225, 175), "SmoothPlastic", can_collide=False))  # 0.0.48 bingkai mint
+                (64, 214, 196), "SmoothPlastic", can_collide=False))  # 0.0.49 bingkai teal render
     # Bukit latar berlapis mengelilingi Map 1 (siluet Pet Sim).
     hills = [(-88, 30, 34, 20), (88, 30, 34, 20), (-92, -30, 38, 24),
              (92, -30, 38, 24), (-70, -78, 30, 18), (70, -78, 30, 18),
@@ -2095,6 +2095,64 @@ def nature046(ws):
 
 
 
+def plaza049(ws):
+    """0.0.49 PASANG render target plaza Map 1 yang disetujui
+    pemilik (blender-plaza048): checker ungu-krem (rebuild034),
+    jalur krem tepi pink neon (R33Path) + chevron emas, gerbang
+    pink berbola emas, pelangi raksasa di belakang farming,
+    bukit hijau tengah, awan putih melayang, bola cyan di pilar
+    Rebirth. Bentuk besar sedikit (~85 part), ringan HP,
+    farming tetap hanya minion (chevron = marka lantai jalur)."""
+    import math
+    # Chevron emas di jalur tengah spawn -> gerbang farming.
+    for i, z in enumerate((42, 33, 24, 15, 6, -3, -12)):
+        for side in (-1, 1):
+            ws.add(part(f"R49Chevron{i}_{side}", (5.2, 0.32, 1.5),
+                        (2.35 * side, 0.78, z), (255, 190, 45), "Neon",
+                        can_collide=False, rot=(0, -38 * side, 0)))
+    # Bola emas di puncak tiang gerbang + alas cakram pink.
+    for side in (-1, 1):
+        ws.add(part(f"R49GateBall{side}", (4.4, 4.4, 4.4),
+                    (13 * side, 17.6, 10), (255, 214, 80), "Neon",
+                    "Ball", can_collide=False))
+        ws.add(part(f"R49GateBase{side}", (6.4, 0.7, 6.4),
+                    (13 * side, 0.85, 10), (244, 140, 195),
+                    "SmoothPlastic", "Cylinder", can_collide=False))
+    # Pelangi raksasa belakang farming (render): 6 pita, segmen
+    # kotak miring mengikuti lengkung, kaki di x +-46.
+    bands = [(255, 90, 90), (255, 165, 60), (255, 225, 80),
+             (110, 225, 140), (90, 190, 255), (190, 130, 255)]
+    for r, color in enumerate(bands):
+        rr = 46 - r * 2.7
+        for i in range(11):
+            ang = math.pi * (i + 0.5) / 11
+            ws.add(part(f"R49Rainbow{r}_{i}", (10.5, 2.6, 2.6),
+                        (math.cos(ang) * rr, math.sin(ang) * rr, -66),
+                        color, "Neon", can_collide=False,
+                        rot=(0, 0, math.degrees(ang) - 90)))
+    # Bukit hijau tengah di bawah pelangi, belakang gerbang.
+    ws.add(part("R49HillCenter", (96, 30, 34), (0, 1, -92),
+                (105, 205, 125), "SmoothPlastic", "Ball",
+                can_collide=False))
+    # Awan putih melayang (render): 4 kluster 3 bola pipih.
+    for i, (x, y, z, s) in enumerate([(-58, 42, -30, 1.2),
+                                      (54, 46, -44, 1.0),
+                                      (-34, 50, 26, 0.85),
+                                      (66, 40, 18, 0.9)]):
+        for j, (dx, dy, d) in enumerate([(0, 0, 13), (-7, -1, 9),
+                                         (7, -0.6, 10)]):
+            ws.add(part(f"R49Cloud{i}_{j}",
+                        (d * s, d * 0.42 * s, d * 0.7 * s),
+                        (x + dx * s, y + dy * s, z),
+                        (255, 255, 255), "SmoothPlastic", "Ball",
+                        can_collide=False))
+    # Bola cyan menyala di puncak pilar Rebirth + cincin pad.
+    ws.add(part("R49RebirthBall", (3.6, 3.6, 3.6), (40, 13.4, 6),
+                (120, 235, 255), "Neon", "Ball", can_collide=False))
+    ws.add(part("R49RebirthRing", (13.5, 0.5, 13.5), (40, 0.95, 14),
+                (90, 220, 235), "Neon", "Cylinder", can_collide=False))
+
+
 def build_workspace():
     ws = Item("Workspace", "Workspace", [
         p_bool("StreamingEnabled", True),
@@ -2113,7 +2171,7 @@ def build_workspace():
     # 0.0.48: 3 papan menumpuk di spawn -> 1 papan sambutan besar
     # di kiri spawn; misi sudah tampil di HUD atas-kiri.
     ws.children.extend(sign("WelcomeSign", (-24, 3.5, 44),
-                "Hatch A Dragon Simulator\nVersi 0.0.48"))
+                "Hatch A Dragon Simulator\nVersi 0.0.49"))
 
     # Stand telur Map 1 (menu Hatch fisik di map)
     egg_stand(ws, "EggStand", -40, 14, (255, 110, 190), (255, 235, 250),
@@ -2357,6 +2415,7 @@ def build_workspace():
     ornaments035(ws)  # 0.0.35 ornamen tema per map (tugas D)
     props039(ws)  # 0.0.39 ornamen alam + mesin gold World 4
     nature046(ws)  # 0.0.46 pohon/rumput/lantai maksimal per tema
+    plaza049(ws)  # 0.0.49 render target plaza Map 1 disetujui pemilik
     return ws
 
 
@@ -2429,18 +2488,18 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.48")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.49")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),
-                       "", bg=(38, 42, 74), bg_transparency=0.12)
+                       "", bg=(30, 34, 70), bg_transparency=0)  # 0.0.49 popup Rebirth solid
     notify.children = [ui_corner(14), ui_stroke((255, 255, 255), 2)]
     notify.props.append(p_bool("Visible", False))
 
     # Panel misi mungil satu-dua baris di kiri atas.
     mission = gui_label("MissionLabel", (0, 6, 0, 48), (0, 196, 0, 34),
                         "★ Misi: lawan minion!",
-                        (255, 255, 255), (90, 60, 180), 0.18)
+                        (255, 255, 255), (74, 48, 160), 0)  # 0.0.49 solid
     mission.children = [ui_corner(12), ui_stroke((255, 255, 255), 2)]
 
     # Reveal hatch besar di tengah layar (diisi HudClient).
@@ -2457,7 +2516,7 @@ def build_hud():
         p_udim2("Position", 0.5, -190, 0.32, -72),
         p_udim2("Size", 0, 380, 0, 144),
         p_color("BackgroundColor3", (38, 42, 74)),
-        p_float("BackgroundTransparency", 0.18),
+        p_float("BackgroundTransparency", 0),  # 0.0.49 solid
         p_int("BorderSizePixel", 0),
         p_bool("Visible", False),
     ], [ui_corner(26), ui_stroke((255, 215, 80), 5),
