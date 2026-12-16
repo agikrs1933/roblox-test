@@ -278,6 +278,29 @@ local function displayReveal(dragonName, rarityName, power, color)
 	end
 	reveal.BackgroundTransparency = 0 -- 0.0.51 solid
 	reveal.Visible = true
+	-- 0.0.52 hatching light + gesture kemenangan pemain.
+	player:SetAttribute("HatchCelebrateAt", os.clock())
+	local flash = Instance.new("Frame")
+	flash.AnchorPoint = Vector2.new(0.5, 0.5)
+	flash.Position = UDim2.new(0.5, 0, 0.42, 0)
+	flash.Size = UDim2.new(0, 60, 0, 60)
+	flash.BackgroundColor3 = typeof(color) == "Color3" and color or Color3.new(1, 1, 1)
+	flash.BackgroundTransparency = 0.25
+	flash.BorderSizePixel = 0
+	flash.ZIndex = 44
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = flash
+	flash.Parent = gui
+	TweenService
+		:Create(flash, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = UDim2.new(0, 560, 0, 560),
+			BackgroundTransparency = 1,
+		})
+		:Play()
+	task.delay(0.75, function()
+		flash:Destroy()
+	end)
 	-- Animasi pop: membesar dari kecil dengan pantulan.
 	reveal.Size = UDim2.new(0, 200, 0, 76)
 	local tween = TweenService:Create(
@@ -1606,3 +1629,24 @@ local function refreshDebugVisibility()
 end
 player:GetAttributeChangedSignal("IsOwner"):Connect(refreshDebugVisibility)
 refreshDebugVisibility()
+
+-- 0.0.52 feedback tekan tombol konsisten (skala membal halus).
+for _, obj in ipairs(gui:GetDescendants()) do
+	if obj:IsA("TextButton") or obj:IsA("ImageButton") then
+		local scale = obj:FindFirstChildOfClass("UIScale")
+		if not scale then
+			scale = Instance.new("UIScale")
+			scale.Parent = obj
+		end
+		obj.MouseButton1Down:Connect(function()
+			TweenService:Create(scale, TweenInfo.new(0.08), { Scale = 0.94 }):Play()
+		end)
+		obj.MouseButton1Up:Connect(function()
+			TweenService:Create(
+				scale,
+				TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				{ Scale = 1 }
+			):Play()
+		end)
+	end
+end

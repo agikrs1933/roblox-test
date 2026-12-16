@@ -658,9 +658,15 @@ def egg_stand(ws, prefix, x, z, egg_color, spot_color, sign_text,
                     "Metal" if is_gold else "SmoothPlastic", "Ball",
                     can_collide=False))
     # Sorot cahaya lembut ke atas (penanda stand dari jauh).
-    ws.add(part(prefix + "Beam", (1.4, 7, 1.4), (x, 12.2, z),
+    _beam = part(prefix + "Beam", (1.4, 7, 1.4), (x, 12.2, z),
                 (255, 215, 80) if is_gold else (255, 140, 210),
-                "Neon", "Cylinder", can_collide=False, transparency=0.88))
+                "Neon", "Cylinder", can_collide=False, transparency=0.88)
+    _sparkles(_beam, (255, 225, 130) if is_gold else (255, 190, 230),
+              rate=5 if is_gold else 3)
+    _beam.children.append(Item("PointLight", "EggGlow", [
+        p_color("Color", (255, 215, 120) if is_gold else (255, 170, 220)),
+        p_float("Brightness", 0.7), p_float("Range", 16)]))
+    ws.add(_beam)
     # Papan persen drop LENGKAP (rarity terlindungi pemilik, persis
     # GameConfig.Rarities) — besar, kontras, terbaca di HP.
     drop_text = ("TELUR GOLD - Naga Emas 1,5-1,7x\n" if is_gold else "PELUANG TETAS\n") \
@@ -2153,6 +2159,99 @@ def plaza049(ws):
                 (90, 220, 235), "Neon", "Cylinder", can_collide=False))
 
 
+def overhaul052(ws):
+    """0.0.52 TOTAL VISUAL OVERHAUL (audit ai-team/visual-audit-0.0.52.md):
+    landmark tema + NPC pemandu hidup + firefly per world, semua di
+    tepi plaza (farming tetap hanya minion), part sederhana ringan HP.
+    Animasi orb/NPC/kristal + lighting per world di AnimClient."""
+    themes = [
+        (1, 0, (255, 150, 195), (120, 220, 140), (255, 235, 170)),
+        (2, -200, (140, 220, 255), (220, 245, 255), (190, 240, 255)),
+        (3, -400, (255, 120, 60), (120, 70, 60), (255, 180, 90)),
+        (4, -600, (80, 210, 235), (255, 150, 180), (170, 245, 255)),
+        (5, -800, (255, 210, 100), (255, 244, 214), (255, 240, 190)),
+        (6, -1000, (190, 140, 255), (90, 70, 170), (225, 200, 255)),
+    ]
+    for mid, cz, accent, soft, glow in themes:
+        # Landmark: pilar kembar + orb melayang berdenyut (klien).
+        for i, sx in enumerate((-76, 76)):
+            ws.add(part(f"OverhaulPillar{mid}_{i}", (3.2, 15, 3.2),
+                        (sx, 7.5, cz + 62), soft, "SmoothPlastic",
+                        "Cylinder"))
+            ws.add(part(f"OverhaulPillarCap{mid}_{i}", (4.6, 1.4, 4.6),
+                        (sx, 15.4, cz + 62), accent, "Neon", "Cylinder",
+                        can_collide=False))
+            orb = part(f"OverhaulOrb{mid}_{i}", (3.4, 3.4, 3.4),
+                       (sx, 18.6, cz + 62), accent, "Neon", "Ball",
+                       can_collide=False, transparency=0.15)
+            _sparkles(orb, glow, rate=4)
+            orb.children.append(Item("PointLight", "OrbLight", [
+                p_color("Color", accent), p_float("Brightness", 0.8),
+                p_float("Range", 22)]))
+            ws.add(orb)
+        # Kluster kristal tema asimetris di sudut plaza.
+        for i, (x, z, h, tilt) in enumerate([
+                (-70, cz + 30, 7, 14), (-66, cz + 26, 4.6, -18),
+                (70, cz + 38, 6, -12), (74, cz + 33, 4, 20)]):
+            ws.add(part(f"OverhaulCrystal{mid}_{i}", (1.8, h, 1.8),
+                        (x, h / 2 - 0.4, z), accent, "Ice",
+                        can_collide=False, transparency=0.12,
+                        rot=(tilt, i * 35, tilt // 2)))
+        # Jamur / karang / bunga tema + batu, tersebar tepi plaza.
+        for i, (x, z) in enumerate([(-62, cz + 56), (64, cz + 24),
+                                    (-58, cz + 20), (58, cz + 58)]):
+            ws.add(part(f"OverhaulShroomStem{mid}_{i}", (1.1, 2.2, 1.1),
+                        (x, 1.1, z), (255, 246, 230), "SmoothPlastic",
+                        "Cylinder", can_collide=False))
+            ws.add(part(f"OverhaulShroomCap{mid}_{i}", (3.2, 1.5, 3.2),
+                        (x, 2.7, z), accent, "SmoothPlastic", "Ball",
+                        can_collide=False))
+            ws.add(part(f"OverhaulRock{mid}_{i}", (2.6, 1.7, 2.2),
+                        (x + 4, 0.7, z + 2), soft, "Concrete", "Ball",
+                        can_collide=False, rot=(0, i * 47, 0)))
+        # Firefly / bara / gelembung / bintang lingkungan (rate rendah).
+        for i, (x, z) in enumerate([(-48, cz + 40), (48, cz + 44)]):
+            anchor = part(f"OverhaulFirefly{mid}_{i}", (30, 6, 30),
+                          (x, 5, z), glow, "Neon", can_collide=False,
+                          transparency=1)
+            _sparkles(anchor, glow, rate=3)
+            ws.add(anchor)
+        # NPC pemandu naga kecil hidup (dianimasikan klien: napas,
+        # kepala menoleh, tangan melambai saat pemain dekat).
+        nx, nz = (18 if mid % 2 else -18), cz + 40
+        npc = Item("Model", f"GuideNPC{mid}")
+        npc.add(part("Body", (2.2, 2.6, 1.4), (nx, 2.2, nz), accent,
+                     "SmoothPlastic", can_collide=False))
+        npc.add(part("Head", (2.0, 1.9, 1.9), (nx, 4.6, nz),
+                     (255, 224, 196), "SmoothPlastic", "Ball",
+                     can_collide=False))
+        npc.add(part("Hat", (2.7, 0.7, 2.7), (nx, 5.7, nz), accent,
+                     "SmoothPlastic", "Cylinder", can_collide=False))
+        npc.add(part("HatTop", (1.5, 1.3, 1.5), (nx, 6.5, nz), accent,
+                     "SmoothPlastic", "Cylinder", can_collide=False))
+        for side, sx in (("Left", -1), ("Right", 1)):
+            npc.add(part(side + "Arm", (0.8, 2.4, 0.8),
+                         (nx + sx * 1.6, 2.6, nz), accent,
+                         "SmoothPlastic", "Cylinder", can_collide=False))
+            npc.add(part(side + "Leg", (0.9, 1.2, 0.9),
+                         (nx + sx * 0.6, 0.6, nz), (90, 80, 140),
+                         "SmoothPlastic", "Cylinder", can_collide=False))
+            npc.add(part(side + "Eye", (0.28, 0.36, 0.2),
+                         (nx + sx * 0.42, 4.8, nz - 0.92), (40, 35, 60),
+                         "SmoothPlastic", "Ball", can_collide=False))
+        ws.add(npc)
+        ws.children.extend(sign(f"GuideNPCSign{mid}", (nx, 8.2, nz),
+                                "Pemandu Naga\nSelamat datang!",
+                                board=accent))
+    # World Home: orb pastel + firefly.
+    for i, sx in enumerate((206, 314)):
+        orb = part(f"OverhaulOrbHome_{i}", (3.4, 3.4, 3.4), (sx, 12, 40),
+                   (255, 170, 225), "Neon", "Ball", can_collide=False,
+                   transparency=0.15)
+        _sparkles(orb, (255, 220, 245), rate=4)
+        ws.add(orb)
+
+
 def build_workspace():
     ws = Item("Workspace", "Workspace", [
         p_bool("StreamingEnabled", True),
@@ -2171,7 +2270,7 @@ def build_workspace():
     # 0.0.48: 3 papan menumpuk di spawn -> 1 papan sambutan besar
     # di kiri spawn; misi sudah tampil di HUD atas-kiri.
     ws.children.extend(sign("WelcomeSign", (-24, 3.5, 44),
-                "Hatch A Dragon Simulator\nVersi 0.0.51"))
+                "Hatch A Dragon Simulator\nVersi 0.0.52"))
 
     # Stand telur Map 1 (menu Hatch fisik di map)
     egg_stand(ws, "EggStand", -40, 14, (255, 110, 190), (255, 235, 250),
@@ -2416,6 +2515,7 @@ def build_workspace():
     props039(ws)  # 0.0.39 ornamen alam + mesin gold World 4
     nature046(ws)  # 0.0.46 pohon/rumput/lantai maksimal per tema
     plaza049(ws)  # 0.0.49 render target plaza Map 1 disetujui pemilik
+    overhaul052(ws)  # 0.0.52 total visual overhaul per audit
     return ws
 
 

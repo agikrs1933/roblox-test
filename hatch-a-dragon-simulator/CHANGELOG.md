@@ -18,6 +18,14 @@ jangan anggap isi workspace = isi game live (live = 0.0.34 v61).
 
 ## Terpublish
 
+### 0.0.52 — Roblox v76
+TOTAL VISUAL OVERHAUL: audit visual, lighting/atmosfer per world
+(7 zona), landmark tema + orb/kristal/firefly, NPC Pemandu Naga
+hidup, telur melayang+glow, personality+aura naga per rarity,
+kilatan hatch + gesture kemenangan, feedback tombol. Emitter
+6->56, PointLight 38, audit 16/16, publish v76 PRIVATE.
+NOT TESTED HP pemilik. Detail `ai-team/patch-0.0.52.md`.
+
 ### 0.0.51 — Roblox v75
 God Normal/Limited/Exclusive otomatis diterima pemilik saat join
 (idempoten, tetap terkunci player lain), popup informasi hatch

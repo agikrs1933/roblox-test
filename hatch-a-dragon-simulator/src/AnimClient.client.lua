@@ -26,6 +26,56 @@ local minionsFolder = Workspace:WaitForChild("Minions", 30)
 -- bob badan 0,35 stud sefase kepakan (+0,40 dari server);
 -- banking maks 0,7 rad dari laju belok; pitch maks ~0,4 rad.
 local dragonState = {} -- [Model] = {Pos, Heading, Bank, Amp, Phase}
+-- 0.0.52 personality per rarity: freq/amp kepakan, sway kepala,
+-- napas (squash), aura partikel eksklusif rarity tinggi.
+local PERSONALITY = {
+	Basic = { Freq = 0.92, Amp = 0.9, Sway = 0.14, Breath = 0.10 },
+	Uncommon = { Freq = 1.05, Amp = 1.0, Sway = 0.16, Breath = 0.12 },
+	Rare = { Freq = 1.12, Amp = 1.08, Sway = 0.20, Breath = 0.14 },
+	Epic = {
+		Freq = 0.98,
+		Amp = 1.12,
+		Sway = 0.12,
+		Breath = 0.16,
+		Aura = Color3.fromRGB(190, 120, 255),
+		Rate = 5,
+	},
+	Legendary = {
+		Freq = 0.9,
+		Amp = 1.2,
+		Sway = 0.10,
+		Breath = 0.18,
+		Aura = Color3.fromRGB(255, 205, 80),
+		Rate = 8,
+	},
+	Mythical = {
+		Freq = 0.84,
+		Amp = 1.28,
+		Sway = 0.16,
+		Breath = 0.20,
+		Aura = Color3.fromRGB(255, 120, 220),
+		Rate = 12,
+	},
+	Secret = {
+		Freq = 0.8,
+		Amp = 1.35,
+		Sway = 0.22,
+		Breath = 0.22,
+		Aura = Color3.fromRGB(120, 240, 255),
+		Rate = 16,
+	},
+	God = {
+		Freq = 0.76,
+		Amp = 1.4,
+		Sway = 0.08,
+		Breath = 0.24,
+		Aura = Color3.fromRGB(255, 240, 170),
+		Rate = 20,
+	},
+}
+local function personalityOf(model)
+	return PERSONALITY[model:GetAttribute("RarityName")] or PERSONALITY.Basic
+end
 
 -- Engsel generik (sama dengan server): pivot attribute
 -- PivotOffset/HingeOffset + CenterOffset bila template
@@ -147,8 +197,9 @@ local function animateDragon(model, index, now, dt)
 	-- Meluncur menyerang: cepat = sayap terbentang glide;
 	-- sedang = kepakan lebih cepat/kuat; diam = kepakan hover.
 	local glide = speed > 15
-	local freq = glide and 12.57 or (speed > 8 and 18.85 or 12.57)
-	local ampTarget = glide and 0.18 or (speed > 8 and 1.5 or 1.35)
+	local pers = personalityOf(model)
+	local freq = (glide and 12.57 or (speed > 8 and 18.85 or 12.57)) * pers.Freq
+	local ampTarget = (glide and 0.18 or (speed > 8 and 1.5 or 1.35)) * pers.Amp
 	st.Amp += (ampTarget - st.Amp) * math.min(1, dt * 5)
 	st.Phase += freq * dt
 	local phase = st.Phase
@@ -160,7 +211,7 @@ local function animateDragon(model, index, now, dt)
 	local pitch = math.clamp(vel.Y * 0.04, -0.35, 0.35)
 		+ math.sin(phase - 0.9) * 0.12 * math.min(1, st.Amp)
 		- (glide and 0.22 or 0) -- menunduk meluncur menyerang
-	local sway = math.sin(now * 2.2 + index * 2.0) * 0.10
+	local sway = math.sin(now * 2.2 + index * 2.0) * pers.Sway
 	local pivot = CFrame.new(
 		serverPivot.Position + Vector3.new(0, bob, 0) + serverPivot.LookVector * biteLunge
 	) * (serverPivot - serverPivot.Position) * CFrame.Angles(
@@ -264,6 +315,18 @@ local function animateDragon(model, index, now, dt)
 	elseif st.BreathCone then
 		st.BreathCone.Transparency = 1
 	end
+	-- 0.0.52 aura rarity (Epic ke atas) sekali pasang di badan.
+	if pers.Aura and model.PrimaryPart and not model.PrimaryPart:FindFirstChild("RarityAura") then
+		local aura = Instance.new("ParticleEmitter")
+		aura.Name = "RarityAura"
+		aura.Rate = pers.Rate
+		aura.Lifetime = NumberRange.new(0.7, 1.3)
+		aura.Speed = NumberRange.new(0.8, 1.8)
+		aura.SpreadAngle = Vector2.new(40, 40)
+		aura.Color = ColorSequence.new(pers.Aura)
+		aura.LightEmission = 1
+		aura.Parent = model.PrimaryPart
+	end
 	-- Squash-stretch badan mengikuti kepakan.
 	local body = model.PrimaryPart
 	if body then
@@ -272,7 +335,7 @@ local function animateDragon(model, index, now, dt)
 			base = body.Size
 			body:SetAttribute("BaseSize", base)
 		end
-		local squash = 1 + math.sin(phase) * 0.14 * math.min(1, st.Amp)
+		local squash = 1 + math.sin(phase) * pers.Breath * math.min(1, st.Amp)
 		body.Size =
 			Vector3.new(base.X * (2 - squash) ^ 0.5, base.Y * squash, base.Z * (2 - squash) ^ 0.5)
 	end
@@ -381,6 +444,177 @@ local function animateMinion(object, index, now)
 	end
 end
 
+-- 0.0.52 lingkungan hidup + lighting per world (klien, culling jarak).
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+local ZONES = {
+	{
+		Name = "Home",
+		Clock = 14.2,
+		Ambient = Color3.fromRGB(170, 155, 200),
+		Outdoor = Color3.fromRGB(205, 190, 235),
+		Fog = Color3.fromRGB(232, 222, 255),
+		Sat = 0.36,
+	},
+	{
+		Name = "Meadow",
+		Clock = 13.4,
+		Ambient = Color3.fromRGB(150, 160, 180),
+		Outdoor = Color3.fromRGB(175, 185, 205),
+		Fog = Color3.fromRGB(205, 225, 255),
+		Sat = 0.34,
+	},
+	{
+		Name = "Frost",
+		Clock = 11.2,
+		Ambient = Color3.fromRGB(140, 175, 215),
+		Outdoor = Color3.fromRGB(185, 220, 250),
+		Fog = Color3.fromRGB(215, 242, 255),
+		Sat = 0.22,
+	},
+	{
+		Name = "Inferno",
+		Clock = 16.8,
+		Ambient = Color3.fromRGB(190, 130, 110),
+		Outdoor = Color3.fromRGB(235, 170, 130),
+		Fog = Color3.fromRGB(255, 205, 170),
+		Sat = 0.42,
+	},
+	{
+		Name = "Tides",
+		Clock = 12.6,
+		Ambient = Color3.fromRGB(120, 175, 195),
+		Outdoor = Color3.fromRGB(160, 220, 235),
+		Fog = Color3.fromRGB(195, 240, 250),
+		Sat = 0.38,
+	},
+	{
+		Name = "Sky",
+		Clock = 10.4,
+		Ambient = Color3.fromRGB(185, 180, 160),
+		Outdoor = Color3.fromRGB(240, 230, 200),
+		Fog = Color3.fromRGB(255, 246, 220),
+		Sat = 0.30,
+	},
+	{
+		Name = "Stellar",
+		Clock = 19.6,
+		Ambient = Color3.fromRGB(110, 95, 170),
+		Outdoor = Color3.fromRGB(150, 130, 215),
+		Fog = Color3.fromRGB(185, 165, 240),
+		Sat = 0.48,
+	},
+}
+local currentZone = nil
+local function zoneFor(pos)
+	if pos.X > 150 then
+		return ZONES[1]
+	end
+	local idx = math.clamp(math.floor((-pos.Z + 100) / 200) + 2, 2, 7)
+	return ZONES[idx]
+end
+local function applyZone(zone)
+	if currentZone == zone then
+		return
+	end
+	currentZone = zone
+	local info = TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+	TweenService:Create(Lighting, info, {
+		ClockTime = zone.Clock,
+		Ambient = zone.Ambient,
+		OutdoorAmbient = zone.Outdoor,
+	}):Play()
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmo then
+		TweenService:Create(atmo, info, { Color = zone.Fog, Decay = zone.Fog }):Play()
+	end
+	local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+	if cc then
+		TweenService:Create(cc, info, { Saturation = zone.Sat }):Play()
+	end
+end
+local envBase = {}
+local function animateEnvironment(now, camPos)
+	for _, obj in ipairs(Workspace:GetChildren()) do
+		if obj:IsA("BasePart") and camPos and (obj.Position - camPos).Magnitude < 130 then
+			if obj.Name:sub(1, 11) == "OverhaulOrb" then
+				local base = envBase[obj]
+				if not base then
+					base = obj.CFrame
+					envBase[obj] = base
+				end
+				obj.CFrame = base
+					* CFrame.new(0, math.sin(now * 1.6 + base.Position.X) * 0.8, 0)
+					* CFrame.Angles(0, now * 0.7, 0)
+			elseif obj.Name:find("EggMesh", 1, true) then
+				local base = envBase[obj]
+				if not base then
+					base = obj.CFrame
+					envBase[obj] = base
+				end
+				obj.CFrame = base
+					* CFrame.new(0, math.sin(now * 2 + base.Position.X * 0.3) * 0.16, 0)
+					* CFrame.Angles(0, math.sin(now * 0.8 + base.Position.Z) * 0.08, 0)
+			elseif obj.Name:sub(1, 15) == "OverhaulCrystal" then
+				obj.Transparency = 0.10 + math.sin(now * 2.4 + obj.Position.X) * 0.07
+			end
+		elseif obj:IsA("Model") and obj.Name:sub(1, 8) == "GuideNPC" then
+			local pivot = obj:GetPivot()
+			if camPos and (pivot.Position - camPos).Magnitude < 90 then
+				local base = envBase[obj]
+				if not base then
+					base = { Pivot = pivot, Parts = {} }
+					for _, part in ipairs(obj:GetChildren()) do
+						if part:IsA("BasePart") then
+							base.Parts[part.Name] = pivot:Inverse() * part.CFrame
+						end
+					end
+					envBase[obj] = base
+				end
+				local breathe = math.sin(now * 2.1) * 0.06
+				local near = player.Character
+					and player.Character.PrimaryPart
+					and (player.Character.PrimaryPart.Position - pivot.Position).Magnitude < 16
+				for _, part in ipairs(obj:GetChildren()) do
+					local rel = base.Parts[part.Name]
+					if rel then
+						local extra = CFrame.new(0, breathe, 0)
+						if part.Name == "Head" or part.Name == "Hat" or part.Name == "HatTop" then
+							extra = extra * CFrame.Angles(0, math.sin(now * 0.7) * 0.35, 0)
+						elseif part.Name == "RightArm" and near then
+							extra = CFrame.Angles(0, 0, -2.4 + math.sin(now * 7) * 0.45)
+						elseif part.Name == "LeftArm" then
+							extra = extra * CFrame.Angles(math.sin(now * 2.1) * 0.12, 0, 0.1)
+						end
+						part.CFrame = base.Pivot * extra * rel
+					end
+				end
+			end
+		end
+	end
+end
+-- Gesture kemenangan pemain setelah hatch (attribute dari HudClient).
+local function animateCelebration(now)
+	local at = player:GetAttribute("HatchCelebrateAt") or 0
+	local age = now - at
+	if age < 0 or age > 1.4 then
+		return
+	end
+	local char = player.Character
+	if not char then
+		return
+	end
+	local raise = math.sin(math.min(1, age / 1.4) * math.pi)
+	for _, jointName in ipairs({ "RightShoulder", "LeftShoulder" }) do
+		local joint = char:FindFirstChild(jointName, true)
+		if joint and joint:IsA("Motor6D") then
+			joint.Transform =
+				CFrame.Angles(0, 0, (jointName == "RightShoulder" and -1 or 1) * raise * 2.6)
+		end
+	end
+end
+
+local zoneTimer = 0
 RunService.RenderStepped:Connect(function(dt)
 	local now = os.clock()
 	dt = math.clamp(dt or 1 / 60, 1 / 240, 1 / 20)
@@ -394,9 +628,19 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 	end
+	local camera = Workspace.CurrentCamera
+	local camPos = camera and camera.CFrame.Position
+	animateEnvironment(now, camPos)
+	animateCelebration(now)
+	zoneTimer += dt
+	if zoneTimer > 0.5 then
+		zoneTimer = 0
+		local root = player.Character and player.Character.PrimaryPart
+		if root then
+			applyZone(zoneFor(root.Position))
+		end
+	end
 	if minionsFolder then
-		local camera = Workspace.CurrentCamera
-		local camPos = camera and camera.CFrame.Position
 		for index, object in ipairs(minionsFolder:GetChildren()) do
 			if camPos and (object.Position - camPos).Magnitude < 90 then
 				animateMinion(object, index, now)
