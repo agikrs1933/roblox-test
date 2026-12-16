@@ -18,6 +18,22 @@ jangan anggap isi workspace = isi game live (live = 0.0.34 v61).
 
 ## Terpublish
 
+### 0.0.47 — Roblox v71
+Patung naga Map 1 dipindah dari tengah plaza (10 stud di depan
+spawn, memenuhi layar saat login) ke sisi kiri plaza (-50,30),
+53 stud dari spawn, diperkecil podium 17->11 dan patung 8,5->6
+stud; konsep patung tetap. Label Toko/Skill yang kosong diperbaiki
+(caption ZIndex tertutup tombol). VERIFIED build/audit 5.256 item,
+publish v71 PRIVATE. NOT TESTED HP pemilik.
+Detail `ai-team/patch-0.0.47.md`.
+
+### 0.0.46 — Roblox v70
+Pohon/rumput/lantai tema lebih maksimal. Detail
+`ai-team/patch-0.0.46.md`.
+
+### 0.0.45 — Roblox v69
+Label menu kanan terbaca. Detail `ai-team/patch-0.0.45.md`.
+
 ### 0.0.44 — Roblox v68
 Minion terkunci keras di area farming semua map (spawn/respawn/
 wander/chase diaudit+diperbaiki tiap tick); gerbang visual Map 1

@@ -74,7 +74,7 @@ missionLabel.TextWrapped = true
 reveal.ZIndex = 20
 local versionLabel = topBar:FindFirstChild("VersionLabel")
 if versionLabel then
-	versionLabel.Text = "v0.0.46"
+	versionLabel.Text = "v0.0.47"
 end
 
 -- 0.0.19 indikator session lock: hijau = data terkunci aman di
@@ -163,7 +163,12 @@ local function addButtonCaption(button, text)
 	caption.TextStrokeColor3 = Color3.fromRGB(25, 25, 45)
 	caption.TextStrokeTransparency = 0.25
 	caption.TextWrapped = false
-	caption.ZIndex = button.ZIndex + 2
+	-- 0.0.47: caption WAJIB di atas badan tombol. Toko/Skill
+	-- memanggil fungsi ini SEBELUM tombol diberi ZIndex 10,
+	-- sehingga caption lama ZIndex 3 tertutup tombol ZIndex 10
+	-- dan tombol tampil kosong oranye/biru (screenshot pemilik
+	-- 2026-12-16), sedangkan Naga/Telur/Rebirth urutannya benar.
+	caption.ZIndex = math.max(button.ZIndex + 2, 20)
 	return button
 end
 

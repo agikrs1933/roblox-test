@@ -1794,17 +1794,36 @@ def rebuild033(ws):
         ws.add(part(f"R33PlazaRim{mid}", (74, 0.35, 74), (0, 0.22, pz),
                     (255, 255, 255), "SmoothPlastic", "Cylinder",
                     can_collide=False))
-        # Patung naga EMAS pusat di podium bertingkat berpermata.
-        ws.add(part(f"R33StatueTier{mid}", (17, 1.0, 17), (0, 0.9, pz),
+        # Patung naga EMAS di podium bertingkat berpermata.
+        # 0.0.47: Map 1 patung DIPINDAH dari tengah plaza (0,38),
+        # hanya 10 stud di depan spawn (0,48) sehingga memenuhi
+        # layar dan mengagetkan saat login (screenshot pemilik
+        # 2026-12-16), ke sisi kiri plaza (-50,30) ~53 stud dari
+        # spawn, diperkecil (podium 17->11, patung 8,5->6 stud),
+        # menghadap diagonal ke spawn/plaza. Konsep patung tetap.
+        if mid == 1:
+            sx, sz, srot = -50, 30, -110
+            tier_d, gold_d, top_d, statue_h, statue_base = \
+                11, 9, 7, 6.0, 2.55
+            tier_y, gold_y, top_y = 0.7, 1.45, 2.2
+            tier_h, gold_h, top_h = 0.8, 0.9, 0.7
+        else:
+            sx, sz, srot = 0, pz, 180
+            tier_d, gold_d, top_d, statue_h, statue_base = \
+                17, 13.5, 10.5, 8.5, 3.3
+            tier_y, gold_y, top_y = 0.9, 1.9, 2.85
+            tier_h, gold_h, top_h = 1.0, 1.1, 0.9
+        ws.add(part(f"R33StatueTier{mid}", (tier_d, tier_h, tier_d),
+                    (sx, tier_y, sz),
                     (245, 235, 215), "SmoothPlastic", "Cylinder"))
-        ws.add(part(f"R33StatueGold{mid}", (13.5, 1.1, 13.5),
-                    (0, 1.9, pz), (255, 200, 70), "Metal", "Cylinder",
+        ws.add(part(f"R33StatueGold{mid}", (gold_d, gold_h, gold_d),
+                    (sx, gold_y, sz), (255, 200, 70), "Metal", "Cylinder",
                     can_collide=False))
-        ws.add(part(f"R33StatueTop{mid}", (10.5, 0.9, 10.5),
-                    (0, 2.85, pz), (255, 250, 240), "SmoothPlastic",
+        ws.add(part(f"R33StatueTop{mid}", (top_d, top_h, top_d),
+                    (sx, top_y, sz), (255, 250, 240), "SmoothPlastic",
                     "Cylinder", can_collide=False))
-        statue = mesh_part(f"R33Statue{mid}", f"dragon{mid}", 0, pz, 8.5,
-                           rot_y=180, base_y=3.3)
+        statue = mesh_part(f"R33Statue{mid}", f"dragon{mid}", sx, sz,
+                           statue_h, rot_y=srot, base_y=statue_base)
         for prop in statue.props:
             pass
         statue.props = [p_color("Color", (255, 205, 80))
@@ -1812,7 +1831,10 @@ def rebuild033(ws):
         statue.props = [p_token("Material", MATERIAL["Metal"])
                         if '"Material"' in p else p for p in statue.props]
         ws.add(statue)
-        ws.children.extend(sign(f"R33PlazaSign{mid}", (0, 3.4, pz + 15),
+        # 0.0.47: papan Map 1 ikut patung ke sisi kiri plaza agar
+        # tidak lagi menempel di belakang spawn/kamera login.
+        sign_pos = (-41, 3.4, 36) if mid == 1 else (0, 3.4, pz + 15)
+        ws.children.extend(sign(f"R33PlazaSign{mid}", sign_pos,
                                 f"Map {mid}\n{name}", board=accent))
         # Jalur krem lebar plaza -> farming -> gerbang, tepi aksen.
         ws.add(part(f"R33Path{mid}", (14, 0.35, 104), (0, 0.38, cz - 8),
@@ -2089,7 +2111,7 @@ def build_workspace():
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
     ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.46"))
+                "Hatch A Dragon Simulator\nVersi 0.0.47"))
     ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
                 "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
     ws.children.extend(sign("MissionSign", (20, 3.5, 48),
@@ -2409,7 +2431,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.46")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.47")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),
