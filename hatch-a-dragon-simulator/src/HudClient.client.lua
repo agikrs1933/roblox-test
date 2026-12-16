@@ -80,7 +80,7 @@ missionLabel.TextWrapped = true
 reveal.ZIndex = 20
 local versionLabel = topBar:FindFirstChild("VersionLabel")
 if versionLabel then
-	versionLabel.Text = "v0.0.49"
+	versionLabel.Text = "v0.0.50"
 end
 
 -- 0.0.19 indikator session lock: hijau = data terkunci aman di
@@ -192,7 +192,7 @@ local function refresh()
 	local info = "🐲"
 		.. equipped
 		.. "/"
-		.. Config.MaxEquippedDragons
+		.. (player:GetAttribute("EquipLimit") or Config.MaxEquippedDragons)
 		.. " (total "
 		.. count
 		.. ") Gold x"
@@ -780,55 +780,123 @@ local rebirthButton = sideButton("RebirthButton", "Rebirth", Color3.fromRGB(245,
 addButtonCaption(rebirthButton, "Rebirth")
 
 local dragonPanel = sidePanel("DragonPanel", 360)
-panelTitle(dragonPanel, "KOLEKSI NAGA")
-local dragonScroll = panelScroll(dragonPanel, 52, 6)
-local dragonListLabel = Instance.new("TextLabel")
-dragonListLabel.Size = UDim2.new(1, -12, 0, 0)
-dragonListLabel.Position = UDim2.new(0, 6, 0, 0)
-dragonListLabel.AutomaticSize = Enum.AutomaticSize.Y
-dragonListLabel.BackgroundTransparency = 1
-dragonListLabel.Font = Enum.Font.GothamBold
-dragonListLabel.TextSize = 16
-dragonListLabel.TextColor3 = Color3.fromRGB(225, 240, 255)
-dragonListLabel.TextXAlignment = Enum.TextXAlignment.Left
-dragonListLabel.TextYAlignment = Enum.TextYAlignment.Top
-dragonListLabel.TextWrapped = true
-dragonListLabel.Parent = dragonScroll
+panelTitle(dragonPanel, "NAGA BERTARUNG")
+local dragonHeader = Instance.new("TextLabel")
+dragonHeader.Name = "DragonEquipHeader"
+dragonHeader.Size = UDim2.new(1, -16, 0, 36)
+dragonHeader.Position = UDim2.new(0, 8, 0, 32)
+dragonHeader.BackgroundTransparency = 1
+dragonHeader.Font = Enum.Font.GothamBold
+dragonHeader.TextSize = 16
+dragonHeader.TextColor3 = Color3.fromRGB(255, 255, 255)
+dragonHeader.TextStrokeColor3 = Color3.fromRGB(15, 15, 35)
+dragonHeader.TextStrokeTransparency = 0
+dragonHeader.TextWrapped = true
+dragonHeader.Text = "Ketuk naga untuk pasang/lepas"
+dragonHeader.ZIndex = 35
+dragonHeader.Parent = dragonPanel
+local dragonScroll = panelScroll(dragonPanel, 72, 6)
+local dragonCollectionRemote = ReplicatedStorage:WaitForChild("DragonCollection")
+local dragonEquipRemote = ReplicatedStorage:WaitForChild("DragonEquipToggle")
+local refreshDragonsBusy = false
+
+local function dragonRowButton(text, y, color, onClick)
+	local button = Instance.new("TextButton")
+	button.Size = UDim2.new(1, -12, 0, 54)
+	button.Position = UDim2.new(0, 6, 0, y)
+	button.BackgroundColor3 = color
+	button.BackgroundTransparency = 0
+	button.Font = Enum.Font.GothamBold
+	button.TextSize = 16
+	button.TextColor3 = Color3.fromRGB(255, 255, 255)
+	button.TextStrokeColor3 = Color3.fromRGB(15, 15, 35)
+	button.TextStrokeTransparency = 0
+	button.TextWrapped = true
+	button.Text = text
+	button.ZIndex = 35
+	button.Parent = dragonScroll
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = button
+	guardClick(button, 0.4, onClick)
+	return button
+end
 
 local function refreshDragons()
-	local list = player:GetAttribute("DragonList") or ""
-	local total = player:GetAttribute("DragonCount") or 0
-	local equipped = player:GetAttribute("EquippedDragonCount") or 0
-	local lines = { "★ terpasang " .. equipped .. " · 12 terkuat dari " .. total .. " naga" }
-	local shown = 0
-	for entry in string.gmatch(list, "[^;]+") do
-		local name, rarity, power, isEquipped, isGold =
-			string.match(entry, "([^|]+)|([^|]+)|([^|]+)|?([01]?)|?([01]?)")
-		if name then
-			shown += 1
-			table.insert(
-				lines,
-				(isEquipped == "1" and "★ " or "　")
-					.. name
-					.. (isGold == "1" and " ★GOLD" or "")
-					.. " ["
-					.. rarity
+	if refreshDragonsBusy then
+		return
+	end
+	refreshDragonsBusy = true
+	task.spawn(function()
+		local ok, result = pcall(function()
+			return dragonCollectionRemote:InvokeServer()
+		end)
+		refreshDragonsBusy = false
+		if not ok or type(result) ~= "table" or type(result.Dragons) ~= "table" then
+			dragonHeader.Text = "Koleksi belum termuat, tutup lalu buka lagi."
+			return
+		end
+		for _, child in ipairs(dragonScroll:GetChildren()) do
+			child:Destroy()
+		end
+		local equipped = tonumber(result.EquippedCount) or 0
+		local limit = tonumber(result.EquipLimit) or Config.MaxEquippedDragons
+		dragonHeader.Text = "Terpasang "
+			.. equipped
+			.. "/"
+			.. limit
+			.. " · "
+			.. (result.Manual and "pilihanmu" or "otomatis terkuat")
+			.. "\nKetuk naga untuk pasang/lepas"
+		dragonRowButton(
+			result.Manual and "↻ Pakai Terkuat Otomatis" or "★ Terkuat Otomatis (aktif)",
+			0,
+			result.Manual and Color3.fromRGB(64, 76, 170) or Color3.fromRGB(30, 132, 92),
+			function()
+				dragonEquipRemote:FireServer("AUTO")
+				task.delay(0.45, refreshDragons)
+			end
+		)
+		for index, dragon in ipairs(result.Dragons) do
+			local rarityText = tostring(dragon.Rarity)
+			if dragon.Rarity == "God" and dragon.GodVariant then
+				rarityText = "God " .. tostring(dragon.GodVariant)
+			end
+			local color = dragon.Equipped and Color3.fromRGB(30, 132, 92)
+				or (
+					dragon.Rarity == "God" and Color3.fromRGB(150, 105, 25)
+					or Color3.fromRGB(52, 62, 130)
+				)
+			dragonRowButton(
+				(dragon.Equipped and "★ TERPASANG · " or "☆ Pasang · ")
+					.. tostring(dragon.Name)
+					.. (dragon.Gold and " ★GOLD" or "")
+					.. "\n["
+					.. rarityText
+					.. " · Map "
+					.. tostring(dragon.MapId)
 					.. "] ⚔"
-					.. formatNumber(tonumber(power) or 0)
+					.. formatNumber(tonumber(dragon.Power) or 0),
+				index * 60,
+				color,
+				function()
+					dragonEquipRemote:FireServer(dragon.Id)
+					task.delay(0.45, refreshDragons)
+				end
 			)
 		end
-	end
-	if shown == 0 then
-		lines = { "Belum ada naga. Tetaskan telur pertamamu!" }
-	elseif total > shown then
-		table.insert(lines, "…dan " .. (total - shown) .. " naga lain di koleksi")
-	end
-	dragonListLabel.Text = table.concat(lines, "\n")
+	end)
 end
-player:GetAttributeChangedSignal("DragonList"):Connect(refreshDragons)
-player:GetAttributeChangedSignal("DragonCount"):Connect(refreshDragons)
-player:GetAttributeChangedSignal("EquippedDragonCount"):Connect(refreshDragons)
-refreshDragons()
+player:GetAttributeChangedSignal("DragonCount"):Connect(function()
+	if dragonPanel.Visible then
+		refreshDragons()
+	end
+end)
+player:GetAttributeChangedSignal("EquippedDragonCount"):Connect(function()
+	if dragonPanel.Visible then
+		refreshDragons()
+	end
+end)
 
 local eggPanel = sidePanel("EggPanel", 360)
 panelTitle(eggPanel, "TELUR PER MAP")
@@ -1060,6 +1128,9 @@ local function togglePanel(panel)
 end
 dragonButton.MouseButton1Click:Connect(function()
 	togglePanel(dragonPanel)
+	if dragonPanel.Visible then
+		refreshDragons()
+	end
 end)
 eggButton.MouseButton1Click:Connect(function()
 	togglePanel(eggPanel)
@@ -1174,7 +1245,9 @@ for _, panel in ipairs(allPanels) do
 			d.TextColor3 = Color3.fromRGB(255, 255, 255)
 			d.TextStrokeColor3 = Color3.fromRGB(15, 15, 35)
 			d.TextStrokeTransparency = 0
-			if d.TextSize < 16 then d.TextSize = 16 end
+			if d.TextSize < 16 then
+				d.TextSize = 16
+			end
 		end
 		if d.Name == "CloseButton" then
 			d.ZIndex = 40
@@ -1305,6 +1378,60 @@ end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitGuide)
 fitGuide()
 
+-- 0.0.50 tombol Tunggangi/Turun God Exclusive. Hanya tampil bila
+-- God Exclusive terpasang; server memvalidasi kepemilikan, slot,
+-- dan keadaan tunggangan. Duduk langsung di punggung, tanpa pelana.
+local rideRemote = ReplicatedStorage:WaitForChild("RideGodExclusive")
+local rideButton = Instance.new("TextButton")
+rideButton.Name = "RideGodExclusiveButton"
+rideButton.AnchorPoint = Vector2.new(0.5, 1)
+rideButton.Position = UDim2.new(0.5, 0, 1, -112)
+rideButton.Size = UDim2.new(0, 172, 0, 48)
+rideButton.BackgroundColor3 = Color3.fromRGB(128, 64, 242)
+rideButton.BackgroundTransparency = 0
+rideButton.Font = Enum.Font.FredokaOne
+rideButton.TextSize = 18
+rideButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+rideButton.TextStrokeColor3 = Color3.fromRGB(25, 25, 45)
+rideButton.TextStrokeTransparency = 0
+rideButton.Text = "Tunggangi"
+rideButton.ZIndex = 24
+rideButton.Visible = false
+rideButton.Parent = gui
+local rideCorner = Instance.new("UICorner")
+rideCorner.CornerRadius = UDim.new(0, 24)
+rideCorner.Parent = rideButton
+local rideStroke = Instance.new("UIStroke")
+rideStroke.Color = Color3.fromRGB(255, 232, 150)
+rideStroke.Thickness = 2.5
+rideStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+rideStroke.Parent = rideButton
+guardClick(rideButton, 0.6, function()
+	rideRemote:FireServer()
+end)
+local function refreshRideButton()
+	local riding = player:GetAttribute("RidingGodExclusive") == true
+	rideButton.Visible = riding or player:GetAttribute("HasEquippedGodExclusive") == true
+	rideButton.Text = riding and "Turun" or "Tunggangi"
+	rideButton.BackgroundColor3 = riding and Color3.fromRGB(200, 70, 90)
+		or Color3.fromRGB(128, 64, 242)
+end
+task.spawn(function()
+	while true do
+		task.wait(0.1)
+		if player:GetAttribute("RidingGodExclusive") == true then
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				rideRemote:FireServer("Move", humanoid.MoveDirection)
+			end
+		end
+	end
+end)
+player:GetAttributeChangedSignal("RidingGodExclusive"):Connect(refreshRideButton)
+player:GetAttributeChangedSignal("HasEquippedGodExclusive"):Connect(refreshRideButton)
+refreshRideButton()
+
 -- Menu debug KHUSUS pemilik: tombol kecil kiri bawah, hanya tampil
 -- bila server menandai IsOwner; server memvalidasi ulang tiap aksi.
 local ownerDebugRemote = ReplicatedStorage:WaitForChild("OwnerDebug")
@@ -1329,7 +1456,7 @@ local debugPanel = Instance.new("Frame")
 debugPanel.Name = "OwnerDebugPanel"
 debugPanel.AnchorPoint = Vector2.new(0, 1)
 debugPanel.Position = UDim2.new(0, 10, 1, -102)
-debugPanel.Size = UDim2.new(0, 224, 0, 356) -- 0.0.32 +unlock/teleport
+debugPanel.Size = UDim2.new(0, 224, 0, 402) -- 0.0.50 +God uji
 debugPanel.BackgroundColor3 = Color3.fromRGB(30, 34, 64)
 debugPanel.BackgroundTransparency = 0.08
 debugPanel.ZIndex = 9
@@ -1382,23 +1509,24 @@ local function addDebugAction(text, y, action, xOff, wOff)
 end
 addDebugAction("+50.000 Gold", 34, "AddGold")
 addDebugAction("Hatch Instan (gratis)", 80, "InstantHatch")
-addDebugAction("Buka Semua Map", 126, "UnlockAll")
+addDebugAction("Ambil God N/L/E (uji)", 126, "GrantOwnerTrialGods")
+addDebugAction("Buka Semua Map", 172, "UnlockAll")
 -- 0.0.32 teleport per map: uji semua map 1 sesi tanpa rejoin.
 for mapId = 1, 6 do
 	local col = (mapId - 1) % 3
 	local row = math.floor((mapId - 1) / 3)
-	addDebugAction("Map " .. mapId, 176 + row * 46, "TeleportMap" .. mapId, -68 + col * 68, 62)
+	addDebugAction("Map " .. mapId, 222 + row * 46, "TeleportMap" .. mapId, -68 + col * 68, 62)
 end
-addDebugAction("Reset Data Saya", 272, "ResetData")
+addDebugAction("Reset Data Saya", 318, "ResetData")
 local debugHint = Instance.new("TextLabel")
-debugHint.Position = UDim2.new(0, 8, 0, 318)
+debugHint.Position = UDim2.new(0, 8, 0, 364)
 debugHint.Size = UDim2.new(1, -16, 0, 32)
 debugHint.BackgroundTransparency = 1
 debugHint.Font = Enum.Font.GothamBold
 debugHint.TextSize = 11
 debugHint.TextWrapped = true
 debugHint.TextColor3 = Color3.fromRGB(200, 210, 255)
-debugHint.Text = "Buka Semua Map dulu, lalu ketuk Map 1-6."
+debugHint.Text = "God uji Map 6; atur di menu Naga. Buka Semua Map untuk teleport."
 debugHint.ZIndex = 10
 debugHint.Parent = debugPanel
 
@@ -1406,6 +1534,21 @@ debugButton.MouseButton1Click:Connect(function()
 	debugPanel.Visible = not debugPanel.Visible
 end)
 local function refreshDebugVisibility()
+	local function fitDebugPanel()
+		local viewport = gui.AbsoluteSize
+		if viewport.Y < 50 then
+			return
+		end
+		local scale = debugPanel:FindFirstChild("FitScale")
+		if not scale then
+			scale = Instance.new("UIScale")
+			scale.Name = "FitScale"
+			scale.Parent = debugPanel
+		end
+		scale.Scale = math.clamp((viewport.Y - 108) / 402, 0.62, 1)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitDebugPanel)
+	fitDebugPanel()
 	local isOwner = player:GetAttribute("IsOwner") == true
 	debugButton.Visible = isOwner
 	if not isOwner then

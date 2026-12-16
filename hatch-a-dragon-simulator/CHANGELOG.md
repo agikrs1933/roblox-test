@@ -18,6 +18,14 @@ jangan anggap isi workspace = isi game live (live = 0.0.34 v61).
 
 ## Terpublish
 
+### 0.0.50 — Roblox v74
+God uji pemilik lewat Debug (Normal/Limited/Exclusive Map 6,
+idempoten, God tetap terkunci player lain/topup/event), menu Naga
+equip manual semua naga tersimpan per ID + mode Terkuat Otomatis,
+tombol Tunggangi/Turun God Exclusive tanpa pelana. Audit 28/28,
+publish v74 PRIVATE. NOT TESTED HP pemilik. Detail
+`ai-team/patch-0.0.50.md`.
+
 ### 0.0.49 — Roblox v73
 Render target plaza Map 1 (disetujui pemilik) dipasang: checker
 ungu-krem bingkai teal, chevron emas jalur, bola emas gerbang,

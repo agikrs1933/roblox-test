@@ -39,6 +39,19 @@ local ownerDebugRemote = getOrCreateRemote("OwnerDebug")
 local clientErrorRemote = getOrCreateRemote("ClientErrorLog")
 -- 0.0.39 mesin naga gold World 4 (remote + prompt fisik bila ada).
 local goldMachineRemote = getOrCreateRemote("GoldMachine")
+-- 0.0.50 menu Naga manual + tunggangan God Exclusive.
+local dragonEquipRemote = getOrCreateRemote("DragonEquipToggle")
+local rideRemote = getOrCreateRemote("RideGodExclusive")
+local function getOrCreateRemoteFunction(name)
+	local remote = ReplicatedStorage:FindFirstChild(name)
+	if not remote then
+		remote = Instance.new("RemoteFunction")
+		remote.Name = name
+		remote.Parent = ReplicatedStorage
+	end
+	return remote
+end
+local dragonCollectionRemote = getOrCreateRemoteFunction("DragonCollection")
 local OWNER_USER_ID = 2843132228 -- Raic1998, pemilik proyek
 
 -- 0.0.27 log error otomatis server: ring buffer 50 entri terakhir,
@@ -79,6 +92,7 @@ end
 
 local playerData = {} -- [Player] = {Gold, Gems, Rebirths, Dragons, World2Unlocked}
 local followerModels = {} -- [Player] = {Model, ...}
+local rideState = {} -- [Player] = tunggangan God Exclusive aktif
 local lastActionAt = {} -- [Player] = {[aksi]=clock} debounce per aksi
 local loadFailed = {} -- [Player]=true: load gagal, JANGAN timpa save lama
 local savingPlayers = {} -- [Player]=true: save sedang berjalan
@@ -231,9 +245,28 @@ local function dragonPower(dragon, data)
 	)
 end
 
--- Equip limit: hanya 6 naga terkuat yang terpasang dan power-nya
--- dihitung. Ini kunci agar koleksi besar tidak membuat pemain terlalu
--- cepat menyelesaikan semua map.
+-- 0.0.50 ID persisten tiap naga: pilihan equip manual menunjuk ID,
+-- bukan urutan/power, jadi naga identik tetap bisa dibedakan dan
+-- pilihan tersimpan tidak bergeser saat koleksi berubah.
+local function newDragonId(prefix)
+	local ok, guid = pcall(function()
+		return HttpService:GenerateGUID(false)
+	end)
+	if ok and type(guid) == "string" and guid ~= "" then
+		return (prefix or "dragon") .. "-" .. guid
+	end
+	return string.format(
+		"%s-%d-%d-%d",
+		prefix or "dragon",
+		os.time(),
+		math.random(1, 1000000000),
+		math.random(1, 1000000000)
+	)
+end
+
+-- Equip limit: 6 slot dasar (+3 beli Gems). Secara bawaan naga
+-- terkuat terpasang otomatis; sejak pemain memilih sendiri di menu
+-- Naga, pilihan manualnya yang dipakai dan tersimpan.
 -- Urutan naga deterministik: power turun, seri dipecah nama/rarity/map
 -- agar daftar koleksi, penanda terpasang, dan pilihan equip konsisten
 -- (table.sort tidak stabil untuk power yang sama). Power dihitung
@@ -256,7 +289,10 @@ local function sortedDragons(data)
 		if rarityA ~= rarityB then
 			return rarityA < rarityB
 		end
-		return (a.Dragon.MapId or 1) < (b.Dragon.MapId or 1)
+		if (a.Dragon.MapId or 1) ~= (b.Dragon.MapId or 1) then
+			return (a.Dragon.MapId or 1) < (b.Dragon.MapId or 1)
+		end
+		return tostring(a.Dragon.Id) < tostring(b.Dragon.Id)
 	end)
 	return entries
 end
@@ -265,13 +301,60 @@ local function equipLimit(data)
 	return Config.MaxEquippedDragons + math.clamp(math.floor(tonumber(data.ExtraSlots) or 0), 0, 3)
 end
 
+-- Pilihan manual tersimpan sebagai daftar ID. nil = mode otomatis
+-- lama (terkuat). ID yang sudah tidak dimiliki (mis. terkonsumsi
+-- mesin Gold) dibuang; bila tidak ada yang tersisa, kembali otomatis
+-- agar pemain tidak pernah bertarung tanpa naga.
+local function equippedIdSet(data)
+	if type(data.EquippedDragonIds) ~= "table" then
+		return nil
+	end
+	local owned = {}
+	for _, dragon in ipairs(data.Dragons) do
+		if type(dragon.Id) == "string" then
+			owned[dragon.Id] = true
+		end
+	end
+	local set, cleaned = {}, {}
+	for _, id in ipairs(data.EquippedDragonIds) do
+		if type(id) == "string" and owned[id] and not set[id] and #cleaned < equipLimit(data) then
+			set[id] = true
+			table.insert(cleaned, id)
+		end
+	end
+	if #cleaned == 0 then
+		data.EquippedDragonIds = nil
+		return nil
+	end
+	data.EquippedDragonIds = cleaned
+	return set
+end
+
+local function equippedEntries(data)
+	local entries = sortedDragons(data)
+	local manual = equippedIdSet(data)
+	local equipped = {}
+	if manual then
+		for _, entry in ipairs(entries) do
+			if manual[entry.Dragon.Id] then
+				table.insert(equipped, entry)
+			end
+		end
+	else
+		local limit = equipLimit(data)
+		for index, entry in ipairs(entries) do
+			if index > limit then
+				break
+			end
+			table.insert(equipped, entry)
+		end
+	end
+	return equipped, entries
+end
+
 local function equippedDragons(data)
 	local equipped = {}
-	local limit = equipLimit(data)
-	for index, entry in ipairs(sortedDragons(data)) do
-		if index > limit then
-			break
-		end
+	for _, entry in ipairs(equippedEntries(data)) do
 		table.insert(equipped, entry.Dragon)
 	end
 	return equipped
@@ -279,11 +362,7 @@ end
 
 local function totalPower(data)
 	local total = 0
-	local limit = equipLimit(data)
-	for index, entry in ipairs(sortedDragons(data)) do
-		if index > limit then
-			break
-		end
+	for _, entry in ipairs(equippedEntries(data)) do
 		total += entry.Power
 	end
 	-- 0.0.19 hard cap: multiplier damage skill maks x1,40.
@@ -305,18 +384,23 @@ local function syncStats(player)
 	end
 	-- Satu sort untuk power, koleksi 12 terkuat, dan jumlah terpasang
 	-- (sebelumnya 3 sort tiap syncStats, termasuk tiap kill minion).
-	local entries = sortedDragons(data)
-	local limit = equipLimit(data)
+	-- 0.0.50 terpasang mengikuti pilihan manual menu Naga bila ada.
+	local equipped, entries = equippedEntries(data)
+	local equippedSet = {}
 	local powerTotal = 0
+	local hasEquippedGodExclusive = false
+	for _, entry in ipairs(equipped) do
+		equippedSet[entry.Dragon.Id] = true
+		powerTotal += entry.Power
+		if entry.Dragon.Rarity == "God" and entry.Dragon.GodVariant == "Exclusive" then
+			hasEquippedGodExclusive = true
+		end
+	end
 	local dragonList = {}
 	for index, entry in ipairs(entries) do
-		if index <= limit then
-			powerTotal += entry.Power
-		end
 		if index <= 12 then
 			-- Format: Nama|Rarity|Power|Terpasang(1/0)|Gold(1/0).
-			-- Pemisah
-			-- dibuang dari nama agar parsing client tidak rusak.
+			-- Pemisah dibuang dari nama agar parsing client tidak rusak.
 			local safeName = tostring(entry.Dragon.Name):gsub("[|;]", " ")
 			table.insert(
 				dragonList,
@@ -326,15 +410,17 @@ local function syncStats(player)
 					.. "|"
 					.. math.floor(entry.Power)
 					.. "|"
-					.. (index <= limit and "1" or "0")
+					.. (equippedSet[entry.Dragon.Id] and "1" or "0")
 					.. "|"
 					.. (entry.Dragon.Gold == true and "1" or "0")
 			)
 		end
 	end
-	powerTotal = math.floor(powerTotal * (1 + skillBonus(data, "Kekuatan")))
+	powerTotal = math.floor(powerTotal * math.min(1.40, 1 + skillBonus(data, "Kekuatan")))
 	player:SetAttribute("DragonPower", math.max(powerTotal, Config.BaseDragonPower))
 	player:SetAttribute("DragonCount", #data.Dragons)
+	player:SetAttribute("EquipLimit", equipLimit(data))
+	player:SetAttribute("HasEquippedGodExclusive", hasEquippedGodExclusive)
 	player:SetAttribute("MaxHatchCount", Config.MaxHatchCountNow)
 	-- 0.0.39 grup naga biasa identik terbesar untuk UI mesin gold:
 	-- "MapId|Rarity|Jumlah|Nama" (kosong bila tidak ada kandidat).
@@ -369,7 +455,7 @@ local function syncStats(player)
 		)
 	end
 	player:SetAttribute("DragonList", table.concat(dragonList, ";"))
-	player:SetAttribute("EquippedDragonCount", math.min(limit, #entries))
+	player:SetAttribute("EquippedDragonCount", #equipped)
 	local unlockedMaps = { "1" }
 	for mapId = 2, 6 do
 		if data.Unlocked and data.Unlocked[mapId] == true then
@@ -964,6 +1050,9 @@ local function buildDragonModel(dragon)
 		end
 		-- 0.0.24: wajah lokal Roblox -Z, lookAt murni, MeshYaw 0.
 		model:SetAttribute("MeshYaw", 0)
+		model:SetAttribute("DragonId", dragon.Id)
+		model:SetAttribute("RarityName", rarity.Name)
+		model:SetAttribute("GodVariant", dragon.GodVariant)
 		model:SetAttribute("MapId", mapId)
 		model:SetAttribute("RarityRank", rank)
 		model:SetAttribute("DragonScale", scale)
@@ -1767,6 +1856,9 @@ local function buildDragonModel(dragon)
 	end
 	model:ScaleTo(scale)
 	model:SetAttribute("DragonScale", scale)
+	model:SetAttribute("DragonId", dragon.Id)
+	model:SetAttribute("RarityName", rarity.Name)
+	model:SetAttribute("GodVariant", dragon.GodVariant)
 	model:SetAttribute("MapId", dragon.MapId or 1)
 	model:SetAttribute("RarityRank", rank)
 	model:SetAttribute("MeshYaw", 0)
@@ -1890,11 +1982,232 @@ local function damageFollowerDragon(player, amount)
 	return false
 end
 
+-- 0.0.50 TUNGGANGAN GOD EXCLUSIVE: avatar duduk LANGSUNG di
+-- punggung naga, TANPA pelana visual. Seat tak terlihat hanya
+-- mekanisme duduk Roblox; tidak ada mesh/part pelana yang tampil.
+local function rideBoundsFor(position)
+	if position.X > 170 then
+		return { MinX = 176, MaxX = 344, MinZ = -92, MaxZ = 92 }
+	end
+	local mapIndex = math.clamp(math.floor(-position.Z / 200 + 0.5) + 1, 1, 6)
+	local centerZ = -(mapIndex - 1) * 200
+	return { MinX = -92, MaxX = 92, MinZ = centerZ - 94, MaxZ = centerZ + 94 }
+end
+
+local function rideGroundY(player, model, seat, position)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local excluded = { model }
+	if player.Character then
+		table.insert(excluded, player.Character)
+	end
+	if seat then
+		table.insert(excluded, seat)
+	end
+	params.FilterDescendantsInstances = excluded
+	local result =
+		Workspace:Raycast(position + Vector3.new(0, 28, 0), Vector3.new(0, -75, 0), params)
+	if result then
+		return result.Position.Y + 3.45
+	end
+	return position.Y
+end
+
+local function clearRide(player, placeBeside)
+	local state = rideState[player]
+	if not state then
+		player:SetAttribute("RidingGodExclusive", false)
+		return
+	end
+	rideState[player] = nil
+	player:SetAttribute("RidingGodExclusive", false)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if humanoid then
+		humanoid.Sit = false
+	end
+	if placeBeside and root and state.Model and state.Model.Parent then
+		local pivot = state.Model:GetPivot()
+		root.CFrame = CFrame.new(pivot.Position + pivot.RightVector * 4.5 + Vector3.new(0, 1.5, 0))
+			* CFrame.Angles(0, state.Yaw or 0, 0)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+	end
+	if state.Seat then
+		state.Seat:Destroy()
+	end
+end
+
+local function findEquippedGodExclusive(player)
+	local data = playerData[player]
+	if not data then
+		return nil, nil
+	end
+	local dragon = nil
+	for _, entry in ipairs(equippedEntries(data)) do
+		if entry.Dragon.Rarity == "God" and entry.Dragon.GodVariant == "Exclusive" then
+			dragon = entry.Dragon
+			break
+		end
+	end
+	if not dragon then
+		return nil, nil
+	end
+	for _, model in ipairs(followerModels[player] or {}) do
+		if model.Parent and model:GetAttribute("DragonId") == dragon.Id then
+			return dragon, model
+		end
+	end
+	return dragon, nil
+end
+
+local function toggleRideGodExclusive(player)
+	if rideState[player] then
+		clearRide(player, true)
+		notify(player, "Turun dari God Exclusive.", Color3.fromRGB(190, 230, 255))
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root or humanoid.Health <= 0 then
+		return
+	end
+	local dragon, model = findEquippedGodExclusive(player)
+	if not dragon then
+		notify(
+			player,
+			"God Exclusive belum terpasang. Pasang dulu lewat menu Naga.",
+			Color3.fromRGB(255, 220, 150)
+		)
+		return
+	end
+	if not model then
+		notify(
+			player,
+			"Model God Exclusive belum siap, coba lagi sebentar.",
+			Color3.fromRGB(255, 220, 150)
+		)
+		return
+	end
+	if model:GetAttribute("Fainted") == true then
+		notify(
+			player,
+			"God Exclusive sedang pingsan, tunggu bangkit dulu.",
+			Color3.fromRGB(255, 190, 170)
+		)
+		return
+	end
+	local bounds = rideBoundsFor(root.Position)
+	local start = root.Position + root.CFrame.LookVector * 6
+	start = Vector3.new(
+		math.clamp(start.X, bounds.MinX, bounds.MaxX),
+		root.Position.Y,
+		math.clamp(start.Z, bounds.MinZ, bounds.MaxZ)
+	)
+	start = Vector3.new(start.X, rideGroundY(player, model, nil, start), start.Z)
+	local yaw = math.atan2(-root.CFrame.LookVector.X, -root.CFrame.LookVector.Z)
+	model:PivotTo(CFrame.new(start) * CFrame.Angles(0, yaw, 0))
+	local _, boundsSize = model:GetBoundingBox()
+	local seatOffsetY = math.clamp(boundsSize.Y * 0.34, 1.55, 3.1)
+	local seatBack = math.clamp(boundsSize.Z * 0.035, -0.4, 0.9)
+	local seat = Instance.new("Seat")
+	seat.Name = "RideSeatNoSaddle"
+	seat.Size = Vector3.new(2, 0.6, 2)
+	seat.Transparency = 1
+	seat.Anchored = true
+	seat.CanCollide = false
+	seat.CanQuery = false
+	seat.CanTouch = false
+	seat.Massless = true
+	seat:SetAttribute("NoSaddle", true)
+	seat.CFrame = CFrame.new(start + Vector3.new(0, seatOffsetY, 0)) * CFrame.Angles(0, yaw, 0)
+	seat.Parent = model
+	rideState[player] = {
+		DragonId = dragon.Id,
+		Model = model,
+		Seat = seat,
+		Position = start,
+		Velocity = Vector3.zero,
+		Yaw = yaw,
+		Bounds = bounds,
+		SeatOffsetY = seatOffsetY,
+		SeatBack = seatBack,
+		StartedAt = os.clock(),
+	}
+	player:SetAttribute("RidingGodExclusive", true)
+	humanoid:Sit(seat)
+	notify(
+		player,
+		"Menunggangi God Exclusive tanpa pelana. Gerakkan analog untuk terbang, ketuk Turun untuk turun.",
+		Color3.fromRGB(220, 190, 255)
+	)
+end
+
+local function updateRideTarget(player, model, deltaTime, now)
+	local state = rideState[player]
+	if not state or state.Model ~= model then
+		return nil
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if
+		not humanoid
+		or humanoid.Health <= 0
+		or model:GetAttribute("Fainted") == true
+		or (now - state.StartedAt > 0.6 and humanoid.SeatPart ~= state.Seat)
+	then
+		clearRide(player, false)
+		return nil
+	end
+	local move = humanoid.MoveDirection
+	if state.InputDirection and now - (state.InputAt or 0) < 0.35 then
+		move = state.InputDirection
+	end
+	move = Vector3.new(move.X, 0, move.Z)
+	local desired = Vector3.zero
+	if move.Magnitude > 0.08 then
+		move = move.Unit
+		desired = move * 27
+		local targetYaw = math.atan2(-move.X, -move.Z)
+		local diff = (targetYaw - state.Yaw + math.pi) % (math.pi * 2) - math.pi
+		state.Yaw += diff * (1 - math.exp(-deltaTime * 7))
+		state.TurnRate = diff
+	else
+		state.TurnRate = 0
+	end
+	state.Velocity = state.Velocity:Lerp(desired, 1 - math.exp(-deltaTime * 5))
+	local nextPosition = state.Position + state.Velocity * deltaTime
+	nextPosition = Vector3.new(
+		math.clamp(nextPosition.X, state.Bounds.MinX, state.Bounds.MaxX),
+		nextPosition.Y,
+		math.clamp(nextPosition.Z, state.Bounds.MinZ, state.Bounds.MaxZ)
+	)
+	local groundY = rideGroundY(player, model, state.Seat, nextPosition)
+	nextPosition = Vector3.new(
+		nextPosition.X,
+		nextPosition.Y + (groundY - nextPosition.Y) * (1 - math.exp(-deltaTime * 5)),
+		nextPosition.Z
+	)
+	state.Position = nextPosition
+	local speedRatio = math.clamp(state.Velocity.Magnitude / 27, 0, 1)
+	local bob = math.sin(now * 12.57) * 0.28
+	local pitch = -0.08 - speedRatio * 0.16 + math.sin(now * 11) * 0.05
+	local roll = math.clamp(-(state.TurnRate or 0) * 0.35, -0.38, 0.38)
+	return CFrame.new(nextPosition + Vector3.new(0, bob, 0))
+		* CFrame.Angles(0, state.Yaw, 0)
+		* CFrame.Angles(pitch, 0, roll)
+end
+
 local function rebuildFollowers(player)
 	local data = playerData[player]
 	if not data then
 		return
 	end
+	-- Model lama akan dihancurkan: turun dulu agar avatar tidak
+	-- tertinggal duduk di Seat yang hilang.
+	clearRide(player, true)
 
 	-- Bebaskan entri HP bar model lama (sebelumnya bocor tiap rebuild).
 	for _, model in ipairs(followerModels[player] or {}) do
@@ -1910,8 +2223,8 @@ local function rebuildFollowers(player)
 	folder.Name = folderName
 	folder.Parent = dragonsRoot
 
-	-- Hanya 6 naga terkuat yang terpasang/mengikuti pemain, dan hanya
-	-- power mereka yang dihitung (lihat totalPower).
+	-- Naga terpasang (otomatis terkuat atau pilihan manual menu Naga)
+	-- mengikuti pemain; hanya power mereka yang dihitung.
 	followerModels[player] = {}
 	for _, dragon in ipairs(equippedDragons(data)) do
 		local model = buildDragonModel(dragon)
@@ -2010,13 +2323,14 @@ RunService.Heartbeat:Connect(function(deltaTime)
 			-- tidak terlihat di HP pemilik.
 			for index, model in ipairs(models) do
 				if model.Parent then
+					local rideTarget = updateRideTarget(player, model, deltaTime, now)
 					-- 0.0.32 reset naga stuck: jauh >70 stud atau
 					-- nyaris diam 2,5 dtk padahal formasi jauh ->
 					-- snap balik ke formasi (tanpa rebuild model).
 					local pivotPos = model:GetPivot().Position
 					local distOwner = (pivotPos - root.Position).Magnitude
 					local lastCheck = model:GetAttribute("StuckCheckAt") or 0
-					if distOwner > 70 then
+					if not rideTarget and distOwner > 70 then
 						local off = FOLLOW_OFFSETS[index] or Vector3.new(0, 2.5, 4 + index)
 						model:PivotTo(
 							root.CFrame
@@ -2026,7 +2340,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 						model:SetAttribute("StuckCheckAt", now)
 						model:SetAttribute("StuckPos", root.Position)
 						continue
-					elseif now - lastCheck > 2.5 then
+					elseif not rideTarget and now - lastCheck > 2.5 then
 						local prev = model:GetAttribute("StuckPos")
 						if prev and distOwner > 16 and (pivotPos - prev).Magnitude < 0.6 then
 							local off = FOLLOW_OFFSETS[index] or Vector3.new(0, 2.5, 4 + index)
@@ -2042,7 +2356,8 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					-- 0.0.19 LOD naga >50 stud dari pemilik: snap
 					-- ke posisi ikut tanpa squash/flap/trigonometri.
 					if
-						not attacking
+						not rideTarget
+						and not attacking
 						and (model:GetPivot().Position - root.Position).Magnitude > 50
 					then
 						local offset = FOLLOW_OFFSETS[index] or Vector3.new(0, 2.5, 4 + index)
@@ -2056,7 +2371,8 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					-- 0.0.25 throttling (Antigravity): >45 stud
 					-- update tiap 4 frame (~15Hz), hemat HP/kuota.
 					if
-						not attacking
+						not rideTarget
+						and not attacking
 						and heartbeatFrame % 4 ~= 0
 						and (model:GetPivot().Position - root.Position).Magnitude > 45
 					then
@@ -2078,7 +2394,15 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					-- menunduk + miring saat memukul, lalu mundur lagi.
 					local strike = 0
 					local biteOpen = 0
-					if attacking then
+					if rideTarget then
+						-- Rider mengendalikan posisi; animasi serang tetap
+						-- jalan lewat strike/biteOpen di bawah.
+						target = rideTarget
+						if attacking then
+							strike = math.max(0, math.sin(now * 7.2 + index * 1.7)) * 0.55
+							biteOpen = strike
+						end
+					elseif attacking then
 						-- 0.0.26 serangan naga sungguhan: slot tetap
 						-- mengelilingi target; ganjil MENGGIGIT (ancang,
 						-- rahang membuka, snap), genap MENYEMBUR (hover
@@ -2138,12 +2462,14 @@ RunService.Heartbeat:Connect(function(deltaTime)
 					-- (selisih yaw root) + goyangan kepakan.
 					local yawRate = root.AssemblyAngularVelocity.Y
 					local bank = math.clamp(-yawRate * 0.55, -0.45, 0.45)
-					local roll = bank
-						+ math.sin(now * 11.0 + index * 1.4 - 0.6) * 0.32 -- 0.0.30 roll besar
-						+ strike * 0.45 * (index % 2 == 0 and 1 or -1)
+					local roll = rideTarget and 0
+						or bank
+							+ math.sin(now * 11.0 + index * 1.4 - 0.6) * 0.32 -- 0.0.30 roll besar
+							+ strike * 0.45 * (index % 2 == 0 and 1 or -1)
 					-- 0.0.25 pitch dibatasi +-15 derajat (0,26 rad)
 					-- agar tidak terbalik; strike maks 0,45.
-					local pitch = fainted and 0.85
+					local pitch = rideTarget and 0
+						or fainted and 0.85
 						or math.clamp(
 							math.sin(now * 11.0 + index * 1.4 - 0.9) * 0.30 + strike * 0.40,
 							-0.42,
@@ -2151,7 +2477,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 						) -- 0.0.30 pitch besar
 					-- 0.0.20: yaw mesh + goyangan kepala hidup;
 					-- wajah ke arah gerak/target, bukan punggung.
-					local sway = math.sin(now * 2.2 + index * 2.0) * 0.14 -- 0.0.29 kepala menoleh, dot>=0,99
+					local sway = rideTarget and 0 or math.sin(now * 2.2 + index * 2.0) * 0.14 -- 0.0.29 kepala menoleh, dot>=0,99
 					target = target
 						* CFrame.Angles(0, (model:GetAttribute("MeshYaw") or 0) - sway, 0)
 						* CFrame.Angles(-pitch, 0, -roll)
@@ -2166,8 +2492,19 @@ RunService.Heartbeat:Connect(function(deltaTime)
 						model:SetAttribute("HP", math.min(maxHp, hp + maxHp * 0.02 * deltaTime))
 						updateDragonHpBar(model)
 					end
-					local alpha = 1 - math.exp(-deltaTime * (attacking and 20 or 16)) -- 0.0.30 lerp cepat, amplitudo utuh
+					local alpha = rideTarget and 1
+						or 1 - math.exp(-deltaTime * (attacking and 20 or 16)) -- 0.0.30 lerp cepat, amplitudo utuh
 					model:PivotTo(model:GetPivot():Lerp(target, alpha))
+					if rideTarget and rideState[player] and rideState[player].Model == model then
+						local state = rideState[player]
+						local pivotNow = model:GetPivot()
+						local forward = Vector3.new(-math.sin(state.Yaw), 0, -math.cos(state.Yaw))
+						state.Seat.CFrame = CFrame.new(
+							pivotNow.Position
+								+ Vector3.new(0, state.SeatOffsetY, 0)
+								+ forward * state.SeatBack
+						) * CFrame.Angles(0, state.Yaw, 0)
+					end
 					-- Squash-stretch hidup: badan memampat-memanjang
 					-- mengikuti bob/dive, tidak kaku seperti patung.
 					local bodyPart = model.PrimaryPart
@@ -2315,6 +2652,7 @@ local function starterData()
 		Unlocked = { [2] = false, [3] = false, [4] = false, [5] = false, [6] = false },
 		Dragons = {
 			{
+				Id = newDragonId("starter"),
 				Name = Config.StarterDragon.Name,
 				Rarity = Config.StarterDragon.Rarity,
 				PowerMultiplier = Config.StarterDragon.PowerMultiplier,
@@ -2394,6 +2732,7 @@ local function sanitizeData(raw)
 	data.World2Unlocked = data.Unlocked[2] == true
 	if type(raw.Dragons) == "table" and #raw.Dragons > 0 then
 		local dragons = {}
+		local seenIds = {}
 		for _, entry in ipairs(raw.Dragons) do
 			if type(entry) == "table" and type(entry.Name) == "string" and #dragons < 10000 then
 				local rarity = Config.GetRarity(entry.Rarity)
@@ -2402,7 +2741,16 @@ local function sanitizeData(raw)
 				-- tamper memberi power raksasa). Data lama tanpa
 				-- field map dianggap Map 1 (x1).
 				local mapId = math.clamp(math.floor(tonumber(entry.MapId) or 1), 1, 6)
+				-- 0.0.50 migrasi ID: data lama diberi ID baru sekali,
+				-- lalu ID itu tersimpan dan stabil. ID duplikat/aneh
+				-- diganti agar pilihan equip tidak ambigu.
+				local dragonId = type(entry.Id) == "string" and entry.Id:sub(1, 96) or ""
+				if dragonId == "" or seenIds[dragonId] then
+					dragonId = newDragonId("dragon")
+				end
+				seenIds[dragonId] = true
 				local dragon = {
+					Id = dragonId,
 					Name = entry.Name:sub(1, 64):gsub("[|;]", " "),
 					Rarity = rarity.Name,
 					PowerMultiplier = rarity.PowerMultiplier,
@@ -2423,6 +2771,7 @@ local function sanitizeData(raw)
 						variant.MinPercent,
 						variant.MaxPercent
 					)
+					dragon.OwnerTrial = entry.OwnerTrial == true or nil
 				end
 				-- 0.0.39 varian emas: flag + GoldPower tersimpan
 				-- di-clamp 1,5-1,7 (God tidak pernah gold).
@@ -2435,6 +2784,30 @@ local function sanitizeData(raw)
 		end
 		if #dragons > 0 then
 			data.Dragons = dragons
+		end
+	end
+	-- 0.0.50 pilihan equip manual: hanya ID naga yang benar-benar
+	-- dimiliki, unik, dan tidak melebihi slot. Kosong/tidak sah =
+	-- mode otomatis terkuat (data lama sebelum patch ini).
+	if type(raw.EquippedDragonIds) == "table" then
+		local owned = {}
+		for _, dragon in ipairs(data.Dragons) do
+			owned[dragon.Id] = true
+		end
+		local chosen, seen = {}, {}
+		for _, id in ipairs(raw.EquippedDragonIds) do
+			if
+				type(id) == "string"
+				and owned[id]
+				and not seen[id]
+				and #chosen < equipLimit(data)
+			then
+				seen[id] = true
+				table.insert(chosen, id)
+			end
+		end
+		if #chosen > 0 then
+			data.EquippedDragonIds = chosen
 		end
 	end
 	return data
@@ -2952,6 +3325,7 @@ local function hatchEgg(player, mapId, isGold, quiet, freeDebug, count)
 		local rarity = Config.RollRarity(randomObject, luck)
 		local dragonName = rarity.Dragons[randomObject:NextInteger(1, #rarity.Dragons)]
 		local dragon = {
+			Id = newDragonId("dragon"),
 			Name = dragonName,
 			Rarity = rarity.Name,
 			PowerMultiplier = rarity.PowerMultiplier,
@@ -3289,6 +3663,7 @@ local function useGoldMachine(player, mapId, rarityName, count)
 	if success then
 		local rarity = Config.GetRarity(rarityName)
 		newDragon = {
+			Id = newDragonId("gold"),
 			Name = sampleName,
 			Rarity = rarityName,
 			PowerMultiplier = rarity.PowerMultiplier,
@@ -3388,8 +3763,13 @@ local function claimGodExclusiveSlot(player, maxOwners)
 	return claimed
 end
 
-local function grantGodDragon(player, variantName)
-	if not Config.GodTier.Enabled then
+-- options.OwnerTrial hanya boleh diisi pemanggil internal yang
+-- sudah memvalidasi pemilik (menu debug). Jalur topup/event nanti
+-- tetap tunduk GodTier.Enabled; player lain tidak bisa memicu ini.
+local function grantGodDragon(player, variantName, options)
+	options = type(options) == "table" and options or {}
+	local ownerTrial = options.OwnerTrial == true and player.UserId == OWNER_USER_ID
+	if not Config.GodTier.Enabled and not ownerTrial then
 		return false, "God Tier terkunci sampai setelah Update " .. Config.GodTier.UnlockAfterUpdate
 	end
 	local data = playerData[player]
@@ -3397,7 +3777,7 @@ local function grantGodDragon(player, variantName)
 	if not data or not variant then
 		return false, "Data pemain atau varian God tidak valid"
 	end
-	if variantName == "Exclusive" then
+	if variantName == "Exclusive" and not ownerTrial then
 		local maxOwners = variant.MaxOwners or 100
 		if not claimGodExclusiveSlot(player, maxOwners) then
 			notify(
@@ -3411,15 +3791,17 @@ local function grantGodDragon(player, variantName)
 	-- Persen di-roll sekali saat diperoleh, lalu tersimpan di data naga.
 	local percent = math.floor(randomObject:NextNumber(variant.MinPercent, variant.MaxPercent) * 10)
 		/ 10
-	local map = currentMap(player)
+	local mapId = ownerTrial and 6 or currentMap(player).Id
 	local dragon = {
+		Id = newDragonId("god"),
 		Name = Config.GodTier.DragonName,
 		Rarity = "God",
 		PowerMultiplier = 0, -- power God dinamis dari GodPercent
-		MapId = map.Id,
+		MapId = mapId,
 		MapPowerMultiplier = 1, -- power God tidak dikali multiplier map
 		GodVariant = variantName,
 		GodPercent = percent,
+		OwnerTrial = ownerTrial or nil,
 	}
 	table.insert(data.Dragons, dragon)
 	syncStats(player)
@@ -3438,6 +3820,50 @@ local function grantGodDragon(player, variantName)
 	)
 	saveData(player)
 	return true, dragon
+end
+
+-- 0.0.50 pemilik mencoba masing-masing satu God Normal/Limited/
+-- Exclusive (Map 6). Idempoten: varian yang sudah dimiliki tidak
+-- digandakan, persen lama tidak di-roll ulang.
+local function grantOwnerTrialGods(player)
+	if player.UserId ~= OWNER_USER_ID then
+		return
+	end
+	local data = playerData[player]
+	if not data then
+		return
+	end
+	local granted = {}
+	for _, variantName in ipairs({ "Normal", "Limited", "Exclusive" }) do
+		local owned = false
+		for _, dragon in ipairs(data.Dragons) do
+			if dragon.Rarity == "God" and dragon.GodVariant == variantName then
+				owned = true
+				break
+			end
+		end
+		if not owned then
+			local ok = grantGodDragon(player, variantName, { OwnerTrial = true })
+			if ok then
+				table.insert(granted, variantName)
+			end
+		end
+	end
+	if #granted > 0 then
+		notify(
+			player,
+			"[Debug] God uji ditambahkan: "
+				.. table.concat(granted, ", ")
+				.. ". Atur pasang/lepas di menu Naga.",
+			Color3.fromRGB(255, 230, 140)
+		)
+	else
+		notify(
+			player,
+			"[Debug] God Normal, Limited, dan Exclusive sudah kamu miliki masing-masing satu.",
+			Color3.fromRGB(255, 230, 140)
+		)
+	end
 end
 
 local function doRebirth(player)
@@ -3530,6 +3956,7 @@ local function upgradeSkill(player, skillId)
 end
 
 local function teleportPlayer(player, destinationPart)
+	clearRide(player, false) -- turun sebelum teleport antar map
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if root and destinationPart then
@@ -3765,6 +4192,151 @@ skillRemote.OnServerEvent:Connect(function(player, skillId)
 	end
 end)
 
+-- 0.0.50 koleksi lengkap untuk menu Naga. Server mengirim semua
+-- naga yang dimiliki (bukan hanya 12 terkuat) agar pemain bebas
+-- memilih naga mana pun untuk bertarung, termasuk God miliknya.
+dragonCollectionRemote.OnServerInvoke = function(player)
+	local data = playerData[player]
+	if not data then
+		return {
+			Dragons = {},
+			EquippedCount = 0,
+			EquipLimit = Config.MaxEquippedDragons,
+			Manual = false,
+		}
+	end
+	local equipped, entries = equippedEntries(data)
+	local equippedSet = {}
+	for _, entry in ipairs(equipped) do
+		equippedSet[entry.Dragon.Id] = true
+	end
+	local dragons = {}
+	for _, entry in ipairs(entries) do
+		local dragon = entry.Dragon
+		table.insert(dragons, {
+			Id = dragon.Id,
+			Name = dragon.Name,
+			Rarity = dragon.Rarity,
+			GodVariant = dragon.GodVariant,
+			MapId = dragon.MapId or 1,
+			Power = math.floor(entry.Power),
+			Equipped = equippedSet[dragon.Id] == true,
+			Gold = dragon.Gold == true,
+		})
+	end
+	return {
+		Dragons = dragons,
+		EquippedCount = #equipped,
+		EquipLimit = equipLimit(data),
+		Manual = type(data.EquippedDragonIds) == "table",
+	}
+end
+
+-- Ketuk naga di menu Naga = pasang/lepas. Aksi khusus "AUTO"
+-- mengembalikan mode terkuat otomatis. Server memvalidasi
+-- kepemilikan ID, batas slot, dan minimal satu naga terpasang;
+-- pilihan tersimpan di data pemain.
+dragonEquipRemote.OnServerEvent:Connect(function(player, dragonId)
+	if type(dragonId) ~= "string" or #dragonId == 0 or #dragonId > 128 then
+		return
+	end
+	if debounced(player, 0.35, "dragonEquip") then
+		return
+	end
+	local data = playerData[player]
+	if not data then
+		return
+	end
+	if dragonId == "AUTO" then
+		data.EquippedDragonIds = nil
+		syncStats(player)
+		rebuildFollowers(player)
+		requestSave(player)
+		notify(player, "Mode otomatis: naga terkuat terpasang.", Color3.fromRGB(170, 255, 210))
+		return
+	end
+	local ownedDragon = nil
+	for _, dragon in ipairs(data.Dragons) do
+		if dragon.Id == dragonId then
+			ownedDragon = dragon
+			break
+		end
+	end
+	if not ownedDragon then
+		return
+	end
+	-- Materialisasi pilihan otomatis saat ini sebelum diubah, agar
+	-- melepas/memasang satu naga tidak mengacak slot lainnya.
+	if type(data.EquippedDragonIds) ~= "table" then
+		local autoEquipped = equippedEntries(data)
+		data.EquippedDragonIds = {}
+		for _, entry in ipairs(autoEquipped) do
+			table.insert(data.EquippedDragonIds, entry.Dragon.Id)
+		end
+	end
+	local chosen = data.EquippedDragonIds
+	local foundAt = nil
+	for index, id in ipairs(chosen) do
+		if id == dragonId then
+			foundAt = index
+			break
+		end
+	end
+	if foundAt then
+		if #chosen <= 1 then
+			notify(
+				player,
+				"Minimal satu naga harus terpasang untuk bertarung.",
+				Color3.fromRGB(255, 220, 150)
+			)
+			return
+		end
+		table.remove(chosen, foundAt)
+		notify(
+			player,
+			ownedDragon.Name .. " dilepas dari slot bertarung.",
+			Color3.fromRGB(210, 225, 255)
+		)
+	else
+		if #chosen >= equipLimit(data) then
+			notify(
+				player,
+				"Slot bertarung penuh (" .. equipLimit(data) .. "). Lepas satu naga dulu.",
+				Color3.fromRGB(255, 220, 150)
+			)
+			return
+		end
+		table.insert(chosen, dragonId)
+		notify(
+			player,
+			ownedDragon.Name .. " terpasang untuk bertarung.",
+			Color3.fromRGB(170, 255, 210)
+		)
+	end
+	syncStats(player)
+	rebuildFollowers(player)
+	requestSave(player)
+end)
+
+rideRemote.OnServerEvent:Connect(function(player, action, direction)
+	if action == "Move" then
+		local state = rideState[player]
+		if state and typeof(direction) == "Vector3" then
+			local flat = Vector3.new(direction.X, 0, direction.Z)
+			if flat.Magnitude > 1 then
+				flat = flat.Unit
+			end
+			state.InputDirection = flat
+			state.InputAt = os.clock()
+		end
+		return
+	end
+	if debounced(player, 0.6, "rideGodExclusive") then
+		return
+	end
+	toggleRideGodExclusive(player)
+end)
+
 -- 0.0.27 menu debug KHUSUS pemilik: userId dicek di server, aksi
 -- whitelist, debounce; pemain lain tidak bisa akses apa pun.
 local DEBUG_ACTIONS = {
@@ -3772,6 +4344,7 @@ local DEBUG_ACTIONS = {
 	InstantHatch = true,
 	ResetData = true,
 	UnlockAll = true, -- 0.0.32 buka semua map/gerbang (pemilik)
+	GrantOwnerTrialGods = true, -- 0.0.50 God N/L/E uji pemilik
 	TeleportMap1 = true,
 	TeleportMap2 = true,
 	TeleportMap3 = true,
@@ -3807,6 +4380,8 @@ ownerDebugRemote.OnServerEvent:Connect(function(player, action)
 		local map = currentMap(player)
 		hatchEgg(player, map and map.Id or 1, false, true, true)
 		notify(player, "[Debug] Hatch instan selesai", Color3.fromRGB(255, 230, 140))
+	elseif action == "GrantOwnerTrialGods" then
+		grantOwnerTrialGods(player)
 	elseif action == "UnlockAll" then
 		for mapId = 2, 6 do
 			data.Unlocked[mapId] = true
@@ -5010,7 +5585,12 @@ task.spawn(function()
 			homes[minion] = home
 			minion:SetAttribute("HomeX", home.X)
 			minion:SetAttribute("HomeZ", home.Z)
-			if not isInFarmZone(minion.Position, math.clamp(objectNumber(minion, "MapId", 1), 1, 6)) then
+			if
+				not isInFarmZone(
+					minion.Position,
+					math.clamp(objectNumber(minion, "MapId", 1), 1, 6)
+				)
+			then
 				minion.CFrame = CFrame.new(home)
 				syncBreakableModel(minion, 0)
 			end
@@ -5492,6 +6072,7 @@ local function onPlayerAdded(player)
 	syncStats(player)
 	rebuildFollowers(player)
 	player.CharacterAdded:Connect(function()
+		clearRide(player, false)
 		task.wait(0.2)
 		applyWalkSpeed(player)
 	end)
@@ -5511,6 +6092,7 @@ for _, player in ipairs(Players:GetPlayers()) do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	clearRide(player, false)
 	-- Save terakhir dulu, baru lepas lock (release menunggu save
 	-- yang sedang berjalan agar snapshot terakhir ikut tersimpan).
 	saveData(player)

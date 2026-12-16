@@ -2171,7 +2171,7 @@ def build_workspace():
     # 0.0.48: 3 papan menumpuk di spawn -> 1 papan sambutan besar
     # di kiri spawn; misi sudah tampil di HUD atas-kiri.
     ws.children.extend(sign("WelcomeSign", (-24, 3.5, 44),
-                "Hatch A Dragon Simulator\nVersi 0.0.49"))
+                "Hatch A Dragon Simulator\nVersi 0.0.50"))
 
     # Stand telur Map 1 (menu Hatch fisik di map)
     egg_stand(ws, "EggStand", -40, 14, (255, 110, 190), (255, 235, 250),
@@ -2488,7 +2488,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.49")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.50")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),
@@ -2586,6 +2586,10 @@ def build_place():
         Item("RemoteEvent", "SkillTree"),
         Item("RemoteEvent", "OwnerDebug"),
         Item("RemoteEvent", "ClientErrorLog"),
+        Item("RemoteEvent", "GoldMachine"),
+        Item("RemoteEvent", "DragonEquipToggle"),
+        Item("RemoteEvent", "RideGodExclusive"),
+        Item("RemoteFunction", "DragonCollection"),
     ])
 
     server_scripts = Item("ServerScriptService", "ServerScriptService",
