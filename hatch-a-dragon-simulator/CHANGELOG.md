@@ -18,6 +18,13 @@ jangan anggap isi workspace = isi game live (live = 0.0.34 v61).
 
 ## Terpublish
 
+### 0.0.48 — Roblox v72
+Plaza Map 1 lebih Pet Simulator: papan tanda in-world diperbesar
+7,2x2,0 stud terbaca, lantai checker diperdalam krem/pink pekat,
+bingkai mint, 2 papan spawn berlebih dihapus (item 5.256->5.240).
+VERIFIED build/audit, publish v72 PRIVATE. NOT TESTED HP pemilik.
+Detail `ai-team/patch-0.0.48.md`.
+
 ### 0.0.47 — Roblox v71
 Patung naga Map 1 dipindah dari tengah plaza (10 stud di depan
 spawn, memenuhi layar saat login) ke sisi kiri plaza (-50,30),

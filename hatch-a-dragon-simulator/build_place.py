@@ -493,7 +493,7 @@ def sign(name, pos, text, color=(255, 255, 255), board=(124, 77, 255)):
         p_color("TextColor3", color),
         p_token("Font", FONT_FREDOKA),
         p_bool("TextScaled", True),
-        p_float("TextStrokeTransparency", 0.55),
+        p_float("TextStrokeTransparency", 0.25),
     ])
     panel = Item("Frame", "Panel", [
         p_udim2("Size", 1, 0, 1, 0),
@@ -503,10 +503,10 @@ def sign(name, pos, text, color=(255, 255, 255), board=(124, 77, 255)):
     ], [ui_corner(26), ui_stroke((255, 255, 255), 5),
         ui_gradient(board, tuple(max(0, c - 55) for c in board)), label])
     billboard = Item("BillboardGui", "SignGui", [
-        p_udim2("Size", 4.4, 0, 1.25, 0),
-        p_vector3("StudsOffset", 0, 2.7, 0),
+        p_udim2("Size", 7.2, 0, 2.0, 0),  # 0.0.48 papan besar terbaca ala Pet Sim
+        p_vector3("StudsOffset", 0, 3.1, 0),
         p_bool("AlwaysOnTop", False),
-        p_float("MaxDistance", 80),
+        p_float("MaxDistance", 115),
     ], [panel])
     post = part(name + "Post", (0.7, 3.4, 0.7), (pos[0], 1.7, pos[2]),
                 (146, 102, 66), "Wood", "Cylinder", can_collide=False)
@@ -1838,7 +1838,7 @@ def rebuild033(ws):
                                 f"Map {mid}\n{name}", board=accent))
         # Jalur krem lebar plaza -> farming -> gerbang, tepi aksen.
         ws.add(part(f"R33Path{mid}", (14, 0.35, 104), (0, 0.38, cz - 8),
-                    (250, 238, 210), "SmoothPlastic", can_collide=False))
+                    (255, 232, 190), "SmoothPlastic", can_collide=False))
         for side in (-1, 1):
             ws.add(part(f"R33PathEdge{mid}_{side}", (1.1, 0.55, 104),
                         (7.4 * side, 0.45, cz - 8), accent, "Neon",
@@ -1922,12 +1922,12 @@ def rebuild034(ws):
     # Plaza checker krem-pink berpinggiran putih (spawn area).
     for ix in range(-5, 6):
         for iz in range(1, 7):  # 0.0.44 plaza mulai z=19, di luar pagar z=10
-            color = (250, 230, 195) if (ix + iz) % 2 == 0 else (246, 185, 215)
+            color = (255, 214, 150) if (ix + iz) % 2 == 0 else (244, 140, 195)  # 0.0.48 lebih pekat, tidak pucat
             ws.add(part(f"R34Tile{ix}_{iz}", (11, 0.3, 11),
                         (ix * 11, 0.55, iz * 11 + 8), color,
                         "SmoothPlastic", can_collide=False))
     ws.add(part("R34PlazaRim", (128, 0.4, 76), (0, 0.32, 50),
-                (255, 255, 255), "SmoothPlastic", can_collide=False))
+                (95, 225, 175), "SmoothPlastic", can_collide=False))  # 0.0.48 bingkai mint
     # Bukit latar berlapis mengelilingi Map 1 (siluet Pet Sim).
     hills = [(-88, 30, 34, 20), (88, 30, 34, 20), (-92, -30, 38, 24),
              (92, -30, 38, 24), (-70, -78, 30, 18), (70, -78, 30, 18),
@@ -2110,12 +2110,10 @@ def build_workspace():
     ws.add(part("MainPath", (12, 0.2, 140), (0, 0.1, -12),
                 (242, 222, 178), "SmoothPlastic", can_collide=False))
 
-    ws.children.extend(sign("WelcomeSign", (0, 3.5, 40),
-                "Hatch A Dragon Simulator\nVersi 0.0.47"))
-    ws.children.extend(sign("HowToSign", (-20, 3.5, 48),
-                "MISI 1: Masuk AREA FARMING\nLawan minion, kumpulkan 300 Gold!"))
-    ws.children.extend(sign("MissionSign", (20, 3.5, 48),
-                "MISI 2: Tetaskan telur\ndi stand pink!"))
+    # 0.0.48: 3 papan menumpuk di spawn -> 1 papan sambutan besar
+    # di kiri spawn; misi sudah tampil di HUD atas-kiri.
+    ws.children.extend(sign("WelcomeSign", (-24, 3.5, 44),
+                "Hatch A Dragon Simulator\nVersi 0.0.48"))
 
     # Stand telur Map 1 (menu Hatch fisik di map)
     egg_stand(ws, "EggStand", -40, 14, (255, 110, 190), (255, 235, 250),
@@ -2431,7 +2429,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.47")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.48")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),
