@@ -42,6 +42,8 @@ local goldMachineRemote = getOrCreateRemote("GoldMachine")
 -- 0.0.50 menu Naga manual + tunggangan God Exclusive.
 local dragonEquipRemote = getOrCreateRemote("DragonEquipToggle")
 local rideRemote = getOrCreateRemote("RideGodExclusive")
+-- 0.0.51 klik telur di map membuka panel pilihan hatch di klien.
+local openEggHatchRemote = getOrCreateRemote("OpenEggHatch")
 local function getOrCreateRemoteFunction(name)
 	local remote = ReplicatedStorage:FindFirstChild(name)
 	if not remote then
@@ -3806,18 +3808,20 @@ local function grantGodDragon(player, variantName, options)
 	table.insert(data.Dragons, dragon)
 	syncStats(player)
 	rebuildFollowers(player)
-	notify(
-		player,
-		"Kamu memperoleh "
-			.. dragon.Name
-			.. " (God "
-			.. variantName
-			.. ", "
-			.. percent
-			.. "% dari naga terkuatmu)! Power +"
-			.. dragonPower(dragon, data),
-		Config.GodTier.Color
-	)
+	if not options.Quiet then
+		notify(
+			player,
+			"Kamu memperoleh "
+				.. dragon.Name
+				.. " (God "
+				.. variantName
+				.. ", "
+				.. percent
+				.. "% dari naga terkuatmu)! Power +"
+				.. dragonPower(dragon, data),
+			Config.GodTier.Color
+		)
+	end
 	saveData(player)
 	return true, dragon
 end
@@ -3825,7 +3829,9 @@ end
 -- 0.0.50 pemilik mencoba masing-masing satu God Normal/Limited/
 -- Exclusive (Map 6). Idempoten: varian yang sudah dimiliki tidak
 -- digandakan, persen lama tidak di-roll ulang.
-local function grantOwnerTrialGods(player)
+-- 0.0.51: juga dipanggil otomatis saat pemilik join (pemilik
+-- melaporkan belum mendapat God-nya), tanpa bergantung tombol Debug.
+local function grantOwnerTrialGods(player, automatic)
 	if player.UserId ~= OWNER_USER_ID then
 		return
 	end
@@ -3843,7 +3849,11 @@ local function grantOwnerTrialGods(player)
 			end
 		end
 		if not owned then
-			local ok = grantGodDragon(player, variantName, { OwnerTrial = true })
+			local ok = grantGodDragon(
+				player,
+				variantName,
+				{ OwnerTrial = true, Quiet = automatic == true }
+			)
 			if ok then
 				table.insert(granted, variantName)
 			end
@@ -3852,18 +3862,22 @@ local function grantOwnerTrialGods(player)
 	if #granted > 0 then
 		notify(
 			player,
-			"[Debug] God uji ditambahkan: "
+			(
+				automatic and "God uji pemilik ditambahkan otomatis: "
+				or "[Debug] God uji ditambahkan: "
+			)
 				.. table.concat(granted, ", ")
 				.. ". Atur pasang/lepas di menu Naga.",
 			Color3.fromRGB(255, 230, 140)
 		)
-	else
+	elseif not automatic then
 		notify(
 			player,
 			"[Debug] God Normal, Limited, dan Exclusive sudah kamu miliki masing-masing satu.",
 			Color3.fromRGB(255, 230, 140)
 		)
 	end
+	return #granted
 end
 
 local function doRebirth(player)
@@ -4109,6 +4123,36 @@ end
 -- whitelist aksi; semua keputusan tetap di server.
 -- 0.0.39: (mapId, isGold, count); klien lama yang hanya mengirim
 -- mapId tetap bekerja (telur normal x1). Semua divalidasi server.
+-- 0.0.51: hatch hanya dari telur fisik di map (menu Telur kanan
+-- dihapus). Server memvalidasi pemain dekat stand telur map itu
+-- (stand map sendiri atau World Home), anti hatch jarak jauh.
+local function nearEggStand(player, mapId, isGold)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return false
+	end
+	local names = {}
+	if isGold then
+		table.insert(names, "GoldEggStand" .. mapId)
+		table.insert(names, "HomeGoldEggStand" .. mapId)
+	else
+		if mapId == 1 then
+			table.insert(names, "EggStand")
+		else
+			table.insert(names, "World" .. mapId .. "EggStand")
+		end
+		table.insert(names, "HomeEggStand" .. mapId)
+	end
+	for _, name in ipairs(names) do
+		local part = Workspace:FindFirstChild(name)
+		if part and part:IsA("BasePart") and (root.Position - part.Position).Magnitude <= 26 then
+			return true
+		end
+	end
+	return false
+end
+
 hatchRemote.OnServerEvent:Connect(function(player, mapId, isGold, count)
 	if
 		type(mapId) ~= "number"
@@ -4129,6 +4173,14 @@ hatchRemote.OnServerEvent:Connect(function(player, mapId, isGold, count)
 				.. Config.MaxHatchCountNow
 				.. " telur. Pilihan 5/10/Max dibuka update berikutnya "
 				.. "(equipment/skill/buff).",
+			Color3.fromRGB(255, 200, 140)
+		)
+		return
+	end
+	if not nearEggStand(player, mapId, isGold == true) then
+		notify(
+			player,
+			"Dekati telur naga di map lalu ketuk telurnya untuk memilih hatch.",
 			Color3.fromRGB(255, 200, 140)
 		)
 		return
@@ -5783,12 +5835,10 @@ local function eggPrompt(partName, mapId)
 	local map = Config.GetMap(mapId)
 	addPrompt(
 		partName,
-		"Tetaskan Telur",
+		"Pilih Hatch",
 		"Telur Map " .. mapId .. " - " .. Config.HatchCostForMap(map) .. " Gold",
 		function(player)
-			if not debounced(player, 0.5, "hatch") then
-				hatchEgg(player, mapId)
-			end
+			openEggHatchRemote:FireClient(player, mapId, false)
 		end
 	)
 end
@@ -5805,16 +5855,14 @@ local function goldEggPrompt(partName, mapId)
 	local map = Config.GetMap(mapId)
 	addPrompt(
 		partName,
-		"Tetaskan Telur GOLD",
+		"Pilih Hatch GOLD",
 		"Telur GOLD Map "
 			.. mapId
 			.. " - "
 			.. Config.GoldEggCostForMap(map)
 			.. " Gold (8x), naga emas power x1,5-1,7",
 		function(player)
-			if not debounced(player, 0.5, "hatch") then
-				hatchEgg(player, mapId, true)
-			end
+			openEggHatchRemote:FireClient(player, mapId, true)
 		end
 	)
 end
@@ -6035,6 +6083,11 @@ local function onPlayerAdded(player)
 		return
 	end
 	playerData[player] = loaded
+	-- 0.0.51: pemilik otomatis menerima God Normal/Limited/
+	-- Exclusive masing-masing satu saat join (idempoten).
+	if player.UserId == OWNER_USER_ID then
+		grantOwnerTrialGods(player, true)
+	end
 	if loadStatus == "nostore" then
 		-- 0.0.28: tanpa DataStore = sesi tidak disimpan, bukan
 		-- "loading" selamanya di HUD.

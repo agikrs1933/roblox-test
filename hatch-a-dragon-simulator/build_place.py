@@ -2171,7 +2171,7 @@ def build_workspace():
     # 0.0.48: 3 papan menumpuk di spawn -> 1 papan sambutan besar
     # di kiri spawn; misi sudah tampil di HUD atas-kiri.
     ws.children.extend(sign("WelcomeSign", (-24, 3.5, 44),
-                "Hatch A Dragon Simulator\nVersi 0.0.50"))
+                "Hatch A Dragon Simulator\nVersi 0.0.51"))
 
     # Stand telur Map 1 (menu Hatch fisik di map)
     egg_stand(ws, "EggStand", -40, 14, (255, 110, 190), (255, 235, 250),
@@ -2488,7 +2488,7 @@ def build_hud():
         pill("VersionLabel", 312, 34, (38, 42, 74)),
     ])
     top_bar.children[4].props = [
-        prop if '"Text"' not in prop else p_string("Text", "v0.0.50")
+        prop if '"Text"' not in prop else p_string("Text", "v0.0.51")
         for prop in top_bar.children[4].props]
 
     notify = gui_label("NotifyLabel", (0.5, -170, 0, 52), (0, 340, 0, 40),
@@ -2505,13 +2505,13 @@ def build_hud():
     # Reveal hatch besar di tengah layar (diisi HudClient).
     reveal_name = gui_label("RevealName", (0.5, -170, 0, 14),
                             (0, 340, 0, 46), "Dragon",
-                            (255, 255, 255), (38, 42, 74), 1)
+                            (255, 255, 255), (38, 44, 88), 0)  # 0.0.51 solid
     reveal_rarity = gui_label("RevealRarity", (0.5, -130, 0, 64),
                               (0, 260, 0, 36), "Basic",
-                              (255, 255, 255), (38, 42, 74), 1)
+                              (255, 255, 255), (38, 44, 88), 0)  # 0.0.51 solid
     reveal_power = gui_label("RevealPower", (0.5, -130, 0, 102),
                              (0, 260, 0, 30), "Power +5",
-                             (255, 240, 190), (38, 42, 74), 1)
+                             (255, 240, 190), (38, 44, 88), 0)  # 0.0.51 solid
     reveal = Item("Frame", "HatchReveal", [
         p_udim2("Position", 0.5, -190, 0.32, -72),
         p_udim2("Size", 0, 380, 0, 144),
@@ -2589,6 +2589,7 @@ def build_place():
         Item("RemoteEvent", "GoldMachine"),
         Item("RemoteEvent", "DragonEquipToggle"),
         Item("RemoteEvent", "RideGodExclusive"),
+        Item("RemoteEvent", "OpenEggHatch"),
         Item("RemoteFunction", "DragonCollection"),
     ])
 

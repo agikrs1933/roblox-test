@@ -18,6 +18,14 @@ jangan anggap isi workspace = isi game live (live = 0.0.34 v61).
 
 ## Terpublish
 
+### 0.0.51 — Roblox v75
+God Normal/Limited/Exclusive otomatis diterima pemilik saat join
+(idempoten, tetap terkunci player lain), popup informasi hatch
+solid terbaca, menu Telur kanan dihapus — ketuk telur naga di map
+membuka pilihan hatch x1/x2/x3, GOLD 8x, x5/x10/Max terkunci,
+server validasi dekat stand telur. Audit 30/30, publish v75
+PRIVATE. NOT TESTED HP pemilik. Detail `ai-team/patch-0.0.51.md`.
+
 ### 0.0.50 — Roblox v74
 God uji pemilik lewat Debug (Normal/Limited/Exclusive Map 6,
 idempoten, God tetap terkunci player lain/topup/event), menu Naga

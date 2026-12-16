@@ -77,10 +77,29 @@ notifyLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 notifyLabel.TextStrokeColor3 = Color3.fromRGB(15, 15, 35)
 notifyLabel.TextStrokeTransparency = 0
 missionLabel.TextWrapped = true
-reveal.ZIndex = 20
+-- 0.0.51: popup informasi naga hasil hatch SOLID terbaca.
+-- Pemilik: masih transparan tidak terlihat. Paksa latar frame dan
+-- label gelap penuh (transparansi 0), teks putih stroke gelap,
+-- ZIndex di atas panel lain.
+reveal.BackgroundColor3 = Color3.fromRGB(24, 28, 62)
+reveal.BackgroundTransparency = 0
+reveal.ZIndex = 45
+for _, label in ipairs({ revealName, revealRarity, revealPower }) do
+	label.BackgroundColor3 = Color3.fromRGB(38, 44, 88)
+	label.BackgroundTransparency = 0
+	label.TextColor3 = Color3.fromRGB(255, 255, 255)
+	label.TextStrokeColor3 = Color3.fromRGB(15, 15, 35)
+	label.TextStrokeTransparency = 0
+	label.ZIndex = 46
+	local labelStroke = label:FindFirstChildOfClass("UIStroke")
+	if labelStroke then
+		labelStroke.Color = Color3.fromRGB(255, 215, 80)
+		labelStroke.Thickness = 2
+	end
+end
 local versionLabel = topBar:FindFirstChild("VersionLabel")
 if versionLabel then
-	versionLabel.Text = "v0.0.50"
+	versionLabel.Text = "v0.0.51"
 end
 
 -- 0.0.19 indikator session lock: hijau = data terkunci aman di
@@ -257,6 +276,7 @@ local function displayReveal(dragonName, rarityName, power, color)
 			stroke.Color = color
 		end
 	end
+	reveal.BackgroundTransparency = 0 -- 0.0.51 solid
 	reveal.Visible = true
 	-- Animasi pop: membesar dari kecil dengan pantulan.
 	reveal.Size = UDim2.new(0, 200, 0, 76)
@@ -774,8 +794,9 @@ end
 
 local dragonButton = sideButton("DragonButton", "Naga", Color3.fromRGB(165, 85, 245), -150)
 addButtonCaption(dragonButton, "Naga")
-local eggButton = sideButton("EggButton", "Telur", Color3.fromRGB(35, 185, 235), -98)
-addButtonCaption(eggButton, "Telur")
+-- 0.0.51: menu Telur kanan DIHAPUS (pemilik). Hatch dipilih
+-- dengan mengetuk telur naga fisik di map; panel telur di bawah
+-- hanya muncul dari klik telur itu (remote OpenEggHatch).
 local rebirthButton = sideButton("RebirthButton", "Rebirth", Color3.fromRGB(245, 85, 120), 58)
 addButtonCaption(rebirthButton, "Rebirth")
 
@@ -898,17 +919,33 @@ player:GetAttributeChangedSignal("EquippedDragonCount"):Connect(function()
 	end
 end)
 
-local eggPanel = sidePanel("EggPanel", 360)
-panelTitle(eggPanel, "TELUR PER MAP")
--- 0.0.39 pilihan jumlah hatch 1/2/3; 5/10/Max tampil terkunci
--- (dibuka update berikutnya via equipment/skill/buff).
+local eggPanel = sidePanel("EggPanel", 400)
+local eggTitle = panelTitle(eggPanel, "TELUR MAP 1")
+-- 0.0.51: panel ini HANYA dibuka dengan mengetuk telur naga di
+-- map. Pilihan sesuai instruksi pemilik: hatch 1/2/3 sekarang,
+-- 5/10/Max terkunci update berikutnya, telur GOLD 8x harga normal
+-- berisi naga emas power x1,5-1,7.
+local selectedEggMap = 1
+local eggSubtitle = Instance.new("TextLabel")
+eggSubtitle.Name = "EggSubtitle"
+eggSubtitle.Size = UDim2.new(1, -16, 0, 44)
+eggSubtitle.Position = UDim2.new(0, 8, 0, 32)
+eggSubtitle.BackgroundTransparency = 1
+eggSubtitle.Font = Enum.Font.GothamBold
+eggSubtitle.TextSize = 16
+eggSubtitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+eggSubtitle.TextStrokeColor3 = Color3.fromRGB(15, 15, 35)
+eggSubtitle.TextStrokeTransparency = 0
+eggSubtitle.TextWrapped = true
+eggSubtitle.ZIndex = 35
+eggSubtitle.Parent = eggPanel
 local selectedHatchCount = 1
 local refreshEggs -- forward declaration
 local countButtons = {}
 local countRow = Instance.new("Frame")
 countRow.Name = "HatchCountRow"
 countRow.Size = UDim2.new(1, -12, 0, 44)
-countRow.Position = UDim2.new(0, 6, 0, 36)
+countRow.Position = UDim2.new(0, 6, 0, 80)
 countRow.BackgroundTransparency = 1
 countRow.Parent = eggPanel
 for index, option in ipairs(Config.HatchCountOptions) do
@@ -945,38 +982,46 @@ for index, option in ipairs(Config.HatchCountOptions) do
 	end)
 end
 
-local eggScroll = panelScroll(eggPanel, 86, 58)
-local eggButtons = {}
-local goldEggButtons = {}
-local eggRow = 0
-for _, map in ipairs(Config.Maps) do
-	for _, isGold in ipairs({ false, true }) do
-		eggRow += 1
-		local button = Instance.new("TextButton")
-		button.Size = UDim2.new(1, -12, 0, 54)
-		button.Position = UDim2.new(0, 6, 0, (eggRow - 1) * 60)
-		button.TextColor3 = Color3.fromRGB(255, 255, 255)
-		button.Font = Enum.Font.GothamBold
-		button.TextSize = 16
-		button.TextWrapped = true
-		button.Parent = eggScroll
-		if isGold then
-			goldEggButtons[map.Id] = button
-		else
-			eggButtons[map.Id] = button
-		end
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 10)
-		corner.Parent = button
-		guardClick(button, 0.6, function()
-			hatchRemote:FireServer(map.Id, isGold, selectedHatchCount)
-		end)
-	end
+local eggScroll = panelScroll(eggPanel, 132, 58)
+local function eggChoiceButton(name, y, height, onClick)
+	local button = Instance.new("TextButton")
+	button.Name = name
+	button.Size = UDim2.new(1, -12, 0, height)
+	button.Position = UDim2.new(0, 6, 0, y)
+	button.TextColor3 = Color3.fromRGB(255, 255, 255)
+	button.Font = Enum.Font.GothamBold
+	button.TextSize = 16
+	button.TextStrokeColor3 = Color3.fromRGB(15, 15, 35)
+	button.TextStrokeTransparency = 0
+	button.TextWrapped = true
+	button.ZIndex = 35
+	button.Parent = eggScroll
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = button
+	guardClick(button, 0.6, onClick)
+	return button
 end
+local normalHatchButton = eggChoiceButton("HatchNormalButton", 0, 64, function()
+	hatchRemote:FireServer(selectedEggMap, false, selectedHatchCount)
+end)
+local goldHatchButton = eggChoiceButton("HatchGoldButton", 70, 64, function()
+	hatchRemote:FireServer(selectedEggMap, true, selectedHatchCount)
+end)
+local lockedHatchButton = eggChoiceButton("HatchLockedButton", 140, 54, function()
+	showNotify(
+		"Hatch x5/x10/Max terkunci. Dibuka update berikutnya via "
+			.. "equipment/skill/buff. Saat ini 1-"
+			.. Config.MaxHatchCountNow
+			.. " telur.",
+		Color3.fromRGB(255, 220, 150)
+	)
+end)
+lockedHatchButton.BackgroundColor3 = Color3.fromRGB(92, 100, 140)
+lockedHatchButton.Text = "🔒 Hatch x5 / x10 / Max\nDibuka update berikutnya"
 
--- 0.0.39 mesin naga gold World 4 dari panel telur (server
--- memvalidasi lokasi World 4/dekat mesin). Peluang ditampilkan
--- sebelum konfirmasi: <10 naga = dua ketuk.
+-- Mesin naga gold World 4 tetap bisa diakses dari panel telur
+-- (selain prompt fisik di mesinnya); server memvalidasi lokasi.
 local goldMachineRemote = ReplicatedStorage:FindFirstChild("GoldMachine")
 if not goldMachineRemote then
 	task.spawn(function()
@@ -1066,58 +1111,51 @@ refreshEggs = function()
 			button.BackgroundColor3 = Color3.fromRGB(64, 76, 170)
 		end
 	end
+	local map = Config.GetMap(selectedEggMap)
 	local unlocked = {}
 	for id in string.gmatch(player:GetAttribute("UnlockedMaps") or "1", "[^,]+") do
 		unlocked[tonumber(id) or 0] = true
 	end
-	for _, map in ipairs(Config.Maps) do
-		local cost = Config.HatchCostForMap(map) * selectedHatchCount
-		local goldCost = Config.GoldEggCostForMap(map) * selectedHatchCount
-		local button = eggButtons[map.Id]
-		local goldButton = goldEggButtons[map.Id]
-		if unlocked[map.Id] then
-			button.BackgroundColor3 = gold.Value >= cost and Color3.fromRGB(205, 70, 160)
-				or Color3.fromRGB(160, 92, 148)
-			button.Text = "🥚 Map "
-				.. map.Id
-				.. " "
-				.. map.Name
-				.. " x"
-				.. selectedHatchCount
-				.. "\n"
-				.. formatNumber(cost)
-				.. " Gold"
-			goldButton.BackgroundColor3 = gold.Value >= goldCost and Color3.fromRGB(198, 138, 18)
-				or Color3.fromRGB(160, 124, 66)
-			goldButton.Text = "♛ Telur GOLD Map "
-				.. map.Id
-				.. " x"
-				.. selectedHatchCount
-				.. " (8x)\n"
-				.. formatNumber(goldCost)
-				.. " Gold · naga emas x1,5-1,7"
-		else
-			button.BackgroundColor3 = Color3.fromRGB(92, 100, 140)
-			button.Text = "🔒 Map "
-				.. map.Id
-				.. " "
-				.. map.Name
-				.. "\nBuka map dulu · telur "
-				.. formatNumber(cost)
-				.. " Gold"
-			goldButton.BackgroundColor3 = Color3.fromRGB(92, 100, 140)
-			goldButton.Text = "🔒 Telur GOLD Map "
-				.. map.Id
-				.. "\nBuka map dulu · "
-				.. formatNumber(goldCost)
-				.. " Gold"
-		end
+	local cost = Config.HatchCostForMap(map) * selectedHatchCount
+	local goldCost = Config.GoldEggCostForMap(map) * selectedHatchCount
+	eggTitle.Text = "TELUR MAP " .. map.Id
+	eggSubtitle.Text = map.Name
+		.. " · pilih jumlah 1-"
+		.. Config.MaxHatchCountNow
+		.. " (5/10/Max terkunci)"
+	if unlocked[map.Id] then
+		normalHatchButton.BackgroundColor3 = gold.Value >= cost and Color3.fromRGB(205, 70, 160)
+			or Color3.fromRGB(160, 92, 148)
+		normalHatchButton.Text = "🥚 Hatch x"
+			.. selectedHatchCount
+			.. "\n"
+			.. formatNumber(cost)
+			.. " Gold"
+		goldHatchButton.BackgroundColor3 = gold.Value >= goldCost and Color3.fromRGB(198, 138, 18)
+			or Color3.fromRGB(160, 124, 66)
+		goldHatchButton.Text = "♛ Hatch GOLD x"
+			.. selectedHatchCount
+			.. " (8x)\n"
+			.. formatNumber(goldCost)
+			.. " Gold · naga emas x1,5-1,7"
+	else
+		normalHatchButton.BackgroundColor3 = Color3.fromRGB(92, 100, 140)
+		normalHatchButton.Text = "🔒 Telur Map "
+			.. map.Id
+			.. "\nBuka map dulu · "
+			.. formatNumber(cost)
+			.. " Gold"
+		goldHatchButton.BackgroundColor3 = Color3.fromRGB(92, 100, 140)
+		goldHatchButton.Text = "🔒 Telur GOLD Map "
+			.. map.Id
+			.. "\nBuka map dulu · "
+			.. formatNumber(goldCost)
+			.. " Gold"
 	end
 end
 player:GetAttributeChangedSignal("UnlockedMaps"):Connect(refreshEggs)
 gold.Changed:Connect(refreshEggs)
 refreshEggs()
-
 local allPanels = { shopPanel, skillPanel, dragonPanel, eggPanel }
 local function togglePanel(panel)
 	local show = not panel.Visible
@@ -1132,8 +1170,19 @@ dragonButton.MouseButton1Click:Connect(function()
 		refreshDragons()
 	end
 end)
-eggButton.MouseButton1Click:Connect(function()
-	togglePanel(eggPanel)
+-- 0.0.51: ketuk telur naga di map -> server membuka panel pilihan
+-- hatch telur itu. Tidak ada lagi tombol Telur di kanan.
+local openEggHatchRemote = ReplicatedStorage:WaitForChild("OpenEggHatch")
+openEggHatchRemote.OnClientEvent:Connect(function(mapId, isGold)
+	if type(mapId) ~= "number" or mapId < 1 or mapId > 6 then
+		return
+	end
+	selectedEggMap = math.floor(mapId)
+	refreshEggs()
+	for _, other in ipairs(allPanels) do
+		other.Visible = false
+	end
+	eggPanel.Visible = true
 end)
 -- Tombol lama kini memakai toggle yang sama agar panel tidak tumpuk.
 shopButton.MouseButton1Click:Connect(function()
@@ -1254,12 +1303,12 @@ for _, panel in ipairs(allPanels) do
 		end
 	end
 end
-local sideButtonsInOrder = { dragonButton, eggButton, shopButton, skillButton, rebirthButton }
+local sideButtonsInOrder = { dragonButton, shopButton, skillButton, rebirthButton }
 local panelHeights = {
 	[shopPanel] = 330,
 	[skillPanel] = 400,
 	[dragonPanel] = 360,
-	[eggPanel] = 360,
+	[eggPanel] = 400,
 }
 local function fitScale(instance)
 	local scale = instance:FindFirstChild("FitScale")
@@ -1281,7 +1330,7 @@ local function fitToScreen()
 	local buttonW = viewport.X < 420 and 92 or 104
 	local buttonH = viewport.Y < 340 and 40 or 46
 	local step = buttonH + 8
-	local totalHeight = step * 5 - 8
+	local totalHeight = step * #sideButtonsInOrder - 8
 	for index, button in ipairs(sideButtonsInOrder) do
 		button.Size = UDim2.new(0, buttonW, 0, buttonH)
 		button.Position = UDim2.new(1, -(buttonW + 8), 0.5, -totalHeight / 2 + (index - 1) * step)
@@ -1361,8 +1410,8 @@ local function refreshGuide()
 			.. " Gold). Hindari Elite dulu!"
 	else
 		guideLabel.Visible = true
-		guideLabel.Text = "Gold cukup! Ketuk menu Telur atau stand "
-			.. "pink untuk menetaskan telur pertamamu"
+		guideLabel.Text = "Gold cukup! Ketuk telur pink di map "
+			.. "untuk memilih hatch telur pertamamu"
 	end
 end
 gold.Changed:Connect(refreshGuide)
